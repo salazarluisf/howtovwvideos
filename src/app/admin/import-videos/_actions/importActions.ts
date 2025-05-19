@@ -364,7 +364,7 @@ export async function importYouTubeVideo(
   }
 }
 
-// --- Server Actions for Client (YouTubeImportForm.tsx) ---
+// --- Server Actions for Client (ManualImportSection.tsx) ---
 
 // Wrapper for YouTube search service
 export async function searchYouTubeVideos(

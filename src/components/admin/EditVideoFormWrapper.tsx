@@ -73,13 +73,21 @@ export default function EditVideoFormWrapper({
   };
 
   async function handleSubmitVideo(data: VideoFormData) {
+    console.log(
+      "[DEBUG] EditVideoFormWrapper: Starting submission with data:",
+      data,
+    );
     setIsSubmitting(true);
     try {
+      console.log("[DEBUG] EditVideoFormWrapper: Calling updateVideo");
       const result = await updateVideo(video.id, data);
+      console.log("[DEBUG] EditVideoFormWrapper: updateVideo result:", result);
+
       if (result.success) {
         toast.success(result.message || "Video updated successfully!");
         router.push("/admin/videos");
       } else {
+        console.error("[DEBUG] EditVideoFormWrapper: Update failed:", result);
         let errorMessages = result.message || "An error occurred.";
         if (result.errors) {
           const fieldErrors = Object.entries(result.errors)
@@ -90,10 +98,12 @@ export default function EditVideoFormWrapper({
         toast.error(errorMessages);
       }
     } catch (error) {
-      console.error("Submission error:", error);
+      console.error("[DEBUG] EditVideoFormWrapper: Unexpected error:", error);
       toast.error("An unexpected error occurred. Please try again.");
+    } finally {
+      console.log("[DEBUG] EditVideoFormWrapper: Submission completed");
+      setIsSubmitting(false);
     }
-    setIsSubmitting(false);
   }
 
   return (

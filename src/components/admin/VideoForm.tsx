@@ -6,7 +6,6 @@ import { useForm, type Resolver } from "react-hook-form";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import React from "react";
-import slugify from "slugify";
 
 import { videoSchema, VideoFormData } from "@/lib/validators/video";
 import { Button } from "@/components/ui/button";
@@ -120,6 +119,7 @@ export default function VideoForm({
           popularityScore: undefined,
           publishedAt: undefined,
         },
+    mode: "onChange",
   });
 
   // State for the current tag input value
@@ -154,7 +154,11 @@ export default function VideoForm({
   };
 
   const handleGetTranscript = async () => {
-    if (!initialData?.videoId) return;
+    console.log("[DEBUG] Get Transcript clicked");
+    if (!initialData?.videoId) {
+      console.log("[DEBUG] No videoId available, returning");
+      return;
+    }
 
     setIsTranscriptLoading(true);
     try {
@@ -303,34 +307,24 @@ export default function VideoForm({
     try {
       const result = await refetchVideoInfo(initialData.videoId);
       if (result.success && result.data) {
-        // Update form fields with the fetched data
-        const { title, description, thumbnailUrl } = result.data;
-
-        // Ensure we have valid string values for required fields
-        if (typeof title === "string") {
-          form.setValue("title", title);
-          // Generate and set slug based on the new title
-          form.setValue("slug", slugify(title, { lower: true, strict: true }));
-        }
-
-        // Handle optional fields
-        if (typeof description === "string") {
-          form.setValue("description", description);
-        } else {
-          form.setValue("description", undefined);
-        }
-
-        // Set the video URL
+        // Update form fields with refetched data
+        form.setValue("title", result.data.title, { shouldValidate: true });
         form.setValue(
-          "url",
-          `https://www.youtube.com/watch?v=${initialData.videoId}`,
+          "description",
+          result.data.description?.toString() || "",
+          { shouldValidate: true },
+        );
+        form.setValue(
+          "thumbnailUrl",
+          result.data.thumbnailUrl?.toString() || "",
+          { shouldValidate: true },
         );
 
-        // Handle optional thumbnail URL
-        if (typeof thumbnailUrl === "string") {
-          form.setValue("thumbnailUrl", thumbnailUrl);
-        } else {
-          form.setValue("thumbnailUrl", undefined);
+        // Update channel data if available
+        if (result.data.channelData) {
+          form.setValue("channelData", result.data.channelData, {
+            shouldValidate: true,
+          });
         }
 
         // Note: We don't update platform or videoId as those shouldn't change
@@ -375,13 +369,91 @@ export default function VideoForm({
     setIsRecalculatingScore(false);
   };
 
+  useEffect(() => {
+    console.log("[DEBUG] Loading states:", {
+      isSubmitting,
+      isTranscriptLoading,
+      isAnalysisLoading,
+      isRefetchingInfo,
+      isRecalculatingScore,
+    });
+  }, [
+    isSubmitting,
+    isTranscriptLoading,
+    isAnalysisLoading,
+    isRefetchingInfo,
+    isRecalculatingScore,
+  ]);
+
+  useEffect(() => {
+    console.log("[DEBUG] Form validation state:", {
+      isValid: form.formState.isValid,
+      errors: form.formState.errors,
+      isDirty: form.formState.isDirty,
+      isSubmitting: form.formState.isSubmitting,
+      values: form.getValues(),
+    });
+  }, [form.formState, form]);
+
   async function handleSubmit(data: VideoFormData) {
-    await onSubmit(data);
+    console.log("[DEBUG] Form submission attempt", {
+      isSubmitting,
+      isTranscriptLoading,
+      isAnalysisLoading,
+      isRefetchingInfo,
+      isRecalculatingScore,
+      formData: data,
+    });
+
+    // Check if any loading operations are in progress
+    if (
+      isTranscriptLoading ||
+      isAnalysisLoading ||
+      isRefetchingInfo ||
+      isRecalculatingScore
+    ) {
+      console.log(
+        "[DEBUG] Submission blocked - loading operations in progress",
+      );
+      toast.error(
+        "Please wait for the current operation to complete before saving.",
+      );
+      return;
+    }
+
+    try {
+      console.log("[DEBUG] Calling onSubmit handler");
+      await onSubmit(data);
+      console.log("[DEBUG] onSubmit handler completed");
+    } catch (error) {
+      console.error("[DEBUG] Error in form submission:", error);
+      throw error;
+    }
   }
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-8">
+      <form
+        onSubmit={(e) => {
+          console.log("[DEBUG] Form onSubmit triggered", {
+            isSubmitting,
+            formState: form.formState,
+            values: form.getValues(),
+            errors: form.formState.errors,
+          });
+
+          // Add try-catch to catch any errors in the submission chain
+          try {
+            form.handleSubmit((data) => {
+              console.log("[DEBUG] Form handleSubmit callback triggered", data);
+              return handleSubmit(data);
+            })(e);
+          } catch (error) {
+            console.error("[DEBUG] Error in form submission chain:", error);
+          }
+        }}
+        className="space-y-8"
+      >
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField
             control={form.control}
@@ -985,7 +1057,18 @@ export default function VideoForm({
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            onClick={(e) => {
+              console.log("[DEBUG] Submit button clicked", {
+                isSubmitting,
+                event: e,
+                formState: form.formState,
+              });
+              // Don't prevent default - we want the form submission to still happen
+            }}
+          >
             {isSubmitting
               ? "Saving..."
               : initialData

@@ -68,10 +68,13 @@ export async function batchImportVideos(
 
     // Fetch existing category names and VWType data (names and slugs) once before the loop
     const categoriesFromDb = await prisma.category.findMany({
-      select: { name: true },
+      select: { name: true, id: true },
       orderBy: { name: "asc" },
     });
     const existingCategoryNames = categoriesFromDb.map((cat) => cat.name);
+    const categoryNameToIdMap = new Map(
+      categoriesFromDb.map((cat) => [cat.name.toLowerCase(), cat.id]),
+    );
 
     const allDbVwTypes = await prisma.vWType.findMany({
       select: { name: true, slug: true },
@@ -266,73 +269,32 @@ export async function batchImportVideos(
             openAIAnalysis.categories.length > 0
           ) {
             categoriesSource = "batch-import-openai";
+            let foundValidCategory = false;
+
             for (const name of openAIAnalysis.categories) {
               if (!name.trim()) continue;
-              let category = await prisma.category.findFirst({
-                where: { name: { equals: name.trim(), mode: "insensitive" } },
-              });
-              if (!category) {
-                try {
-                  category = await prisma.category.create({
-                    data: { name: name.trim() },
-                  });
-                } catch (createError: unknown) {
-                  if (
-                    createError &&
-                    typeof createError === "object" &&
-                    "code" in createError &&
-                    "meta" in createError
-                  ) {
-                    const prismaError = createError as {
-                      code: string;
-                      meta?: { target?: string[] };
-                    };
-
-                    if (
-                      prismaError.code === "P2002" &&
-                      prismaError.meta?.target?.includes("name")
-                    ) {
-                      category = await prisma.category.findFirst({
-                        where: {
-                          name: { equals: name.trim(), mode: "insensitive" },
-                        },
-                      });
-                      if (!category) {
-                        console.error(
-                          `Failed to find or create category "${name.trim()}" after race condition.`,
-                        );
-                        continue;
-                      }
-                    } else {
-                      console.error(
-                        `Failed to create category "${name.trim()}" due to Prisma error code: ${prismaError.code}`,
-                      );
-                      continue;
-                    }
-                  } else if (createError instanceof Error) {
-                    console.error(
-                      `Failed to create category "${name.trim()}" due to error: ${createError.message}`,
-                    );
-                    continue;
-                  } else {
-                    console.error(
-                      `Failed to create category "${name.trim()}" due to unknown error:`,
-                      createError,
-                    );
-                    continue;
-                  }
-                }
-              }
-              if (category && !categoryIdsToLink.includes(category.id)) {
-                categoryIdsToLink.push(category.id);
+              const normalizedName = name.trim().toLowerCase();
+              const categoryId = categoryNameToIdMap.get(normalizedName);
+              if (categoryId && !categoryIdsToLink.includes(categoryId)) {
+                categoryIdsToLink.push(categoryId);
+                foundValidCategory = true;
               }
             }
+
+            // Only use Uncategorized if no valid categories were found at all
+            if (!foundValidCategory && uncategorizedCategoryId) {
+              categoryIdsToLink.push(uncategorizedCategoryId);
+              categoriesSource = "batch-import-uncategorized-fallback";
+              console.log(
+                `Video ${video.id} (${video.title}) had no matching categories out of ${openAIAnalysis.categories.length} suggestions, assigning to "Uncategorized".`,
+              );
+            }
           } else if (uncategorizedCategoryId) {
-            // Fallback to Uncategorized
+            // If no categories were suggested at all, use Uncategorized
             categoryIdsToLink.push(uncategorizedCategoryId);
             categoriesSource = "batch-import-uncategorized-fallback";
             console.log(
-              `Video ${video.id} (${video.title}) had no OpenAI categories, assigning to "Uncategorized".`,
+              `Video ${video.id} (${video.title}) had no category suggestions, assigning to "Uncategorized".`,
             );
           }
 
@@ -342,16 +304,6 @@ export async function batchImportVideos(
                 category: { connect: { id: catId } },
                 assignedBy: categoriesSource,
               })),
-            };
-          } else if (uncategorizedCategoryId) {
-            // Link to "Uncategorized" if no categories were found by AI
-            videoCreateData.categories = {
-              create: [
-                {
-                  category: { connect: { id: uncategorizedCategoryId } },
-                  assignedBy: "batch-import-system-uncategorized",
-                },
-              ],
             };
           }
 

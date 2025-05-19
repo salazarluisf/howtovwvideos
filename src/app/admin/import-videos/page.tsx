@@ -1,6 +1,7 @@
-import YouTubeImportForm from "@/components/admin/YouTubeImportForm";
+import ManualImportSection from "@/components/admin/ManualImportSection";
 import { prisma } from "@/lib/db";
 import BatchImportSection from "@/components/admin/BatchImportSection";
+import PredefinedBatchImportSection from "@/components/admin/PredefinedBatchImportSection";
 import { Metadata } from "next";
 
 // Metadata
@@ -24,11 +25,14 @@ export default async function YouTubeImportPage() {
         </h1>
       </div>
 
+      {/* Predefined Batch Import Section */}
+      <PredefinedBatchImportSection />
+
       {/* Batch Import Section */}
       <BatchImportSection />
 
       {/* Manual Import Section */}
-      <YouTubeImportForm categories={categories} />
+      <ManualImportSection categories={categories} />
     </>
   );
 }

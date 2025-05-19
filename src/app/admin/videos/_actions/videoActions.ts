@@ -528,6 +528,13 @@ export async function refetchVideoInfo(youtubeVideoId: string) {
         title: videoData.title,
         description: videoUpdateData.description,
         thumbnailUrl: videoUpdateData.thumbnailUrl,
+        channelData: upsertedChannelId
+          ? {
+              id: upsertedChannelId,
+              name: videoData.channel?.name,
+              url: videoData.channel?.url,
+            }
+          : undefined,
       },
     };
   } catch (error) {

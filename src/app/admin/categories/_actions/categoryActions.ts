@@ -71,7 +71,7 @@ export async function updateCategory(id: number, formData: CategoryFormData) {
     };
   }
 
-  const { name, description } = result.data;
+  const { name, description, slug } = result.data;
 
   try {
     const updatedCategory = await prisma.category.update({
@@ -79,6 +79,7 @@ export async function updateCategory(id: number, formData: CategoryFormData) {
       data: {
         name,
         description: description || null,
+        slug: slug || slugify(name, { lower: true, strict: true }),
       },
     });
 
@@ -100,6 +101,13 @@ export async function updateCategory(id: number, formData: CategoryFormData) {
       error.meta?.target.includes("name")
     ) {
       errorMessage = "A category with this name already exists.";
+    } else if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002" &&
+      Array.isArray(error.meta?.target) &&
+      error.meta?.target.includes("slug")
+    ) {
+      errorMessage = "A category with this slug already exists.";
     }
     return {
       success: false,
