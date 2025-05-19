@@ -180,202 +180,208 @@ export async function batchImportVideos(
 
           // Handle channel data if available
           if (video.channel) {
-            const channel = video.channel;
-            const channelPublishedAtDate = channel.publishedAt
-              ? new Date(channel.publishedAt)
-              : null;
-
-            try {
-              const upsertedChannel = await prisma.channel.upsert({
-                where: {
-                  platform_platformChannelId: {
-                    platform: channel.platform,
-                    platformChannelId: channel.platformId,
-                  },
-                },
-                create: {
-                  platform: channel.platform,
-                  platformChannelId: channel.platformId,
-                  name: channel.name,
-                  slug: slugify(channel.name, { lower: true, strict: true }),
-                  url: channel.url,
-                  description: channel.description,
-                  thumbnailUrl: channel.thumbnailUrl,
-                  customUrl: channel.customUrl,
-                  country: channel.country,
-                  videoCount: channel.videoCount ?? 0,
-                  subscriberCount: channel.subscriberCount ?? 0,
-                  viewCount: channel.viewCount
-                    ? BigInt(channel.viewCount)
-                    : BigInt(0),
-                  publishedAt:
-                    channelPublishedAtDate &&
-                    !isNaN(channelPublishedAtDate.getTime())
-                      ? channelPublishedAtDate
-                      : null,
-                },
-                update: {
-                  name: channel.name,
-                  url: channel.url,
-                  description: channel.description,
-                  thumbnailUrl: channel.thumbnailUrl,
-                  customUrl: channel.customUrl,
-                  country: channel.country,
-                  videoCount: channel.videoCount ?? 0,
-                  subscriberCount: channel.subscriberCount ?? 0,
-                  viewCount: channel.viewCount
-                    ? BigInt(channel.viewCount)
-                    : BigInt(0),
-                  publishedAt:
-                    channelPublishedAtDate &&
-                    !isNaN(channelPublishedAtDate.getTime())
-                      ? channelPublishedAtDate
-                      : null,
-                  updatedAt: new Date(),
-                },
-              });
-
-              // Connect the video to the channel
-              videoCreateData.channel = {
-                connect: { id: upsertedChannel.id },
-              };
-            } catch (channelError) {
-              console.error(
-                "Error upserting channel during batch import:",
-                channelError,
-              );
-            }
-          }
-
-          // Add publishedAt from YouTube video data
-          if (
-            video.publishedAt &&
-            !isNaN(new Date(video.publishedAt).getTime())
-          ) {
-            videoCreateData.publishedAt = new Date(video.publishedAt);
-          }
-
-          // Add popularityScore if it exists and video is published
-          if (video.popularityScore !== undefined) {
-            videoCreateData.popularityScore = video.popularityScore;
-          }
-
-          // Handle categories
-          const categoryIdsToLink: number[] = [];
-          let categoriesSource: string | undefined;
-
-          if (
-            openAIAnalysis?.categories &&
-            openAIAnalysis.categories.length > 0
-          ) {
-            categoriesSource = "batch-import-openai";
-            let foundValidCategory = false;
-
-            for (const name of openAIAnalysis.categories) {
-              if (!name.trim()) continue;
-              const normalizedName = name.trim().toLowerCase();
-              const categoryId = categoryNameToIdMap.get(normalizedName);
-              if (categoryId && !categoryIdsToLink.includes(categoryId)) {
-                categoryIdsToLink.push(categoryId);
-                foundValidCategory = true;
-              }
-            }
-
-            // Only use Uncategorized if no valid categories were found at all
-            if (!foundValidCategory && uncategorizedCategoryId) {
-              categoryIdsToLink.push(uncategorizedCategoryId);
-              categoriesSource = "batch-import-uncategorized-fallback";
-              console.log(
-                `Video ${video.id} (${video.title}) had no matching categories out of ${openAIAnalysis.categories.length} suggestions, assigning to "Uncategorized".`,
-              );
-            }
-          } else if (uncategorizedCategoryId) {
-            // If no categories were suggested at all, use Uncategorized
-            categoryIdsToLink.push(uncategorizedCategoryId);
-            categoriesSource = "batch-import-uncategorized-fallback";
-            console.log(
-              `Video ${video.id} (${video.title}) had no category suggestions, assigning to "Uncategorized".`,
-            );
-          }
-
-          if (categoryIdsToLink.length > 0 && categoriesSource) {
-            videoCreateData.categories = {
-              create: categoryIdsToLink.map((catId) => ({
-                category: { connect: { id: catId } },
-                assignedBy: categoriesSource,
-              })),
-            };
-          }
-
-          // Handle VWTypes (similar logic, ensure no erroneous fields are added)
-          const vwTypeSlugsToLink: string[] = [];
-          let vwTypesSource: string | undefined;
-
-          if (openAIAnalysis?.vwTypes && openAIAnalysis.vwTypes.length > 0) {
-            vwTypesSource = "batch-import-openai";
-            for (const nameOrSlug of openAIAnalysis.vwTypes) {
-              if (!nameOrSlug.trim()) continue;
-              // OpenAI might return name or slug, try to match slug first, then name
-              let slugToUse: string | undefined = undefined;
-              if (validVwTypeSlugs.has(nameOrSlug.toLowerCase())) {
-                slugToUse = nameOrSlug.toLowerCase();
-              } else {
-                slugToUse = vwTypeNameToSlugMap.get(nameOrSlug.toLowerCase());
-              }
-
-              if (slugToUse && !vwTypeSlugsToLink.includes(slugToUse)) {
-                vwTypeSlugsToLink.push(slugToUse);
-              }
-            }
-          }
-
-          if (vwTypeSlugsToLink.length > 0 && vwTypesSource) {
-            videoCreateData.vwTypes = {
-              create: vwTypeSlugsToLink.map((slug) => ({
-                vwType: { connect: { slug: slug } }, // Connect by slug
-                assignedBy: vwTypesSource,
-              })),
-            };
-          }
-
-          // Handle Tags
-          if (
-            isHowToVWVideoFromAnalysis &&
-            openAIAnalysis?.tags &&
-            openAIAnalysis.tags.length > 0
-          ) {
-            const tagIdsToConnect: number[] = [];
-            for (const tagName of openAIAnalysis.tags) {
-              if (!tagName || !tagName.trim()) continue;
-              const normalizedTagName = tagName.trim();
-              const tagSlug = slugify(normalizedTagName, {
-                lower: true,
-                strict: true,
-              });
+            // Only import channel if video will be PUBLISHED
+            const willBePublished =
+              isHowToVWVideoFromAnalysis &&
+              videoStatus === VideoStatus.PUBLISHED;
+            if (willBePublished) {
+              const channel = video.channel;
+              const channelPublishedAtDate = channel.publishedAt
+                ? new Date(channel.publishedAt)
+                : null;
 
               try {
-                const tag = await prisma.tag.upsert({
-                  where: { slug: tagSlug },
-                  create: { name: normalizedTagName, slug: tagSlug },
-                  update: {},
+                const upsertedChannel = await prisma.channel.upsert({
+                  where: {
+                    platform_platformChannelId: {
+                      platform: channel.platform,
+                      platformChannelId: channel.platformId,
+                    },
+                  },
+                  create: {
+                    platform: channel.platform,
+                    platformChannelId: channel.platformId,
+                    name: channel.name,
+                    slug: slugify(channel.name, { lower: true, strict: true }),
+                    url: channel.url,
+                    description: channel.description,
+                    thumbnailUrl: channel.thumbnailUrl,
+                    customUrl: channel.customUrl,
+                    country: channel.country,
+                    videoCount: channel.videoCount ?? 0,
+                    subscriberCount: channel.subscriberCount ?? 0,
+                    viewCount: channel.viewCount
+                      ? BigInt(channel.viewCount)
+                      : BigInt(0),
+                    publishedAt:
+                      channelPublishedAtDate &&
+                      !isNaN(channelPublishedAtDate.getTime())
+                        ? channelPublishedAtDate
+                        : null,
+                  },
+                  update: {
+                    name: channel.name,
+                    url: channel.url,
+                    description: channel.description,
+                    thumbnailUrl: channel.thumbnailUrl,
+                    customUrl: channel.customUrl,
+                    country: channel.country,
+                    videoCount: channel.videoCount ?? 0,
+                    subscriberCount: channel.subscriberCount ?? 0,
+                    viewCount: channel.viewCount
+                      ? BigInt(channel.viewCount)
+                      : BigInt(0),
+                    publishedAt:
+                      channelPublishedAtDate &&
+                      !isNaN(channelPublishedAtDate.getTime())
+                        ? channelPublishedAtDate
+                        : null,
+                    updatedAt: new Date(),
+                  },
                 });
-                if (tag) {
-                  tagIdsToConnect.push(tag.id);
-                }
-              } catch (tagError) {
+
+                // Connect the video to the channel
+                videoCreateData.channel = {
+                  connect: { id: upsertedChannel.id },
+                };
+              } catch (channelError) {
                 console.error(
-                  `Error upserting tag "${normalizedTagName}" (slug: ${tagSlug}):`,
-                  tagError,
+                  "Error upserting channel during batch import:",
+                  channelError,
                 );
               }
             }
 
-            if (tagIdsToConnect.length > 0) {
-              videoCreateData.tags = {
-                create: tagIdsToConnect.map((id) => ({
-                  tag: { connect: { id } },
+            // Add publishedAt from YouTube video data
+            if (
+              video.publishedAt &&
+              !isNaN(new Date(video.publishedAt).getTime())
+            ) {
+              videoCreateData.publishedAt = new Date(video.publishedAt);
+            }
+
+            // Add popularityScore if it exists and video is published
+            if (video.popularityScore !== undefined) {
+              videoCreateData.popularityScore = video.popularityScore;
+            }
+
+            // Handle categories
+            const categoryIdsToLink: number[] = [];
+            let categoriesSource: string | undefined;
+
+            if (
+              openAIAnalysis?.categories &&
+              openAIAnalysis.categories.length > 0
+            ) {
+              categoriesSource = "batch-import-openai";
+              let foundValidCategory = false;
+
+              for (const name of openAIAnalysis.categories) {
+                if (!name.trim()) continue;
+                const normalizedName = name.trim().toLowerCase();
+                const categoryId = categoryNameToIdMap.get(normalizedName);
+                if (categoryId && !categoryIdsToLink.includes(categoryId)) {
+                  categoryIdsToLink.push(categoryId);
+                  foundValidCategory = true;
+                }
+              }
+
+              // Only use Uncategorized if no valid categories were found at all
+              if (!foundValidCategory && uncategorizedCategoryId) {
+                categoryIdsToLink.push(uncategorizedCategoryId);
+                categoriesSource = "batch-import-uncategorized-fallback";
+                console.log(
+                  `Video ${video.id} (${video.title}) had no matching categories out of ${openAIAnalysis.categories.length} suggestions, assigning to "Uncategorized".`,
+                );
+              }
+            } else if (uncategorizedCategoryId) {
+              // If no categories were suggested at all, use Uncategorized
+              categoryIdsToLink.push(uncategorizedCategoryId);
+              categoriesSource = "batch-import-uncategorized-fallback";
+              console.log(
+                `Video ${video.id} (${video.title}) had no category suggestions, assigning to "Uncategorized".`,
+              );
+            }
+
+            if (categoryIdsToLink.length > 0 && categoriesSource) {
+              videoCreateData.categories = {
+                create: categoryIdsToLink.map((catId) => ({
+                  category: { connect: { id: catId } },
+                  assignedBy: categoriesSource,
                 })),
               };
+            }
+
+            // Handle VWTypes (similar logic, ensure no erroneous fields are added)
+            const vwTypeSlugsToLink: string[] = [];
+            let vwTypesSource: string | undefined;
+
+            if (openAIAnalysis?.vwTypes && openAIAnalysis.vwTypes.length > 0) {
+              vwTypesSource = "batch-import-openai";
+              for (const nameOrSlug of openAIAnalysis.vwTypes) {
+                if (!nameOrSlug.trim()) continue;
+                // OpenAI might return name or slug, try to match slug first, then name
+                let slugToUse: string | undefined = undefined;
+                if (validVwTypeSlugs.has(nameOrSlug.toLowerCase())) {
+                  slugToUse = nameOrSlug.toLowerCase();
+                } else {
+                  slugToUse = vwTypeNameToSlugMap.get(nameOrSlug.toLowerCase());
+                }
+
+                if (slugToUse && !vwTypeSlugsToLink.includes(slugToUse)) {
+                  vwTypeSlugsToLink.push(slugToUse);
+                }
+              }
+            }
+
+            if (vwTypeSlugsToLink.length > 0 && vwTypesSource) {
+              videoCreateData.vwTypes = {
+                create: vwTypeSlugsToLink.map((slug) => ({
+                  vwType: { connect: { slug: slug } }, // Connect by slug
+                  assignedBy: vwTypesSource,
+                })),
+              };
+            }
+
+            // Handle Tags
+            if (
+              isHowToVWVideoFromAnalysis &&
+              openAIAnalysis?.tags &&
+              openAIAnalysis.tags.length > 0
+            ) {
+              const tagIdsToConnect: number[] = [];
+              for (const tagName of openAIAnalysis.tags) {
+                if (!tagName || !tagName.trim()) continue;
+                const normalizedTagName = tagName.trim();
+                const tagSlug = slugify(normalizedTagName, {
+                  lower: true,
+                  strict: true,
+                });
+
+                try {
+                  const tag = await prisma.tag.upsert({
+                    where: { slug: tagSlug },
+                    create: { name: normalizedTagName, slug: tagSlug },
+                    update: {},
+                  });
+                  if (tag) {
+                    tagIdsToConnect.push(tag.id);
+                  }
+                } catch (tagError) {
+                  console.error(
+                    `Error upserting tag "${normalizedTagName}" (slug: ${tagSlug}):`,
+                    tagError,
+                  );
+                }
+              }
+
+              if (tagIdsToConnect.length > 0) {
+                videoCreateData.tags = {
+                  create: tagIdsToConnect.map((id) => ({
+                    tag: { connect: { id } },
+                  })),
+                };
+              }
             }
           }
         }

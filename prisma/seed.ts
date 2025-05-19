@@ -12,6 +12,15 @@ async function main() {
   console.log("Deleting existing vwTypes...");
   await prisma.vWType.deleteMany({});
 
+  console.log("Deleting existing videos...");
+  await prisma.video.deleteMany({});
+
+  console.log("Deleting existing channels...");
+  await prisma.channel.deleteMany({});
+
+  console.log("Deleting existing tags...");
+  await prisma.tag.deleteMany({});
+
   console.log("Existing data cleared.");
 
   // Create Categories

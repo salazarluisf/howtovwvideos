@@ -430,8 +430,8 @@ export async function refetchVideoInfo(youtubeVideoId: string) {
     const videoData = ytResponse.data;
     let upsertedChannelId: number | undefined = undefined;
 
-    // Upsert Channel information if available from YouTube response
-    if (videoData.channel) {
+    // Upsert Channel information if available from YouTube response, but only for PUBLISHED videos
+    if (videoData.channel && existingVideo.status === VideoStatus.PUBLISHED) {
       const channel = videoData.channel;
       const channelPublishedAtDate = channel.publishedAt
         ? new Date(channel.publishedAt)
