@@ -126,3 +126,54 @@ export async function fetchNavigationChannels(
     };
   }
 }
+
+// Fetch popular channels for homepage
+export async function getPopularChannels(
+  limit: number = 8,
+): Promise<ChannelForPublic[]> {
+  try {
+    const channels = await prisma.channel.findMany({
+      where: {
+        popularityScore: { not: null },
+        videos: {
+          some: {
+            status: VideoStatus.PUBLISHED,
+            isHowToVWVideo: true,
+          },
+        },
+      },
+      include: {
+        _count: {
+          select: {
+            videos: {
+              where: {
+                status: VideoStatus.PUBLISHED,
+                isHowToVWVideo: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        popularityScore: "desc",
+      },
+      take: limit,
+    });
+
+    return channels.map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      slug: channel.slug,
+      description: channel.description,
+      createdAt: channel.createdAt,
+      videoCount: channel._count.videos,
+      subscriberCount: channel.subscriberCount,
+      thumbnailUrl: channel.thumbnailUrl,
+      url: channel.url,
+      popularityScore: channel.popularityScore,
+    }));
+  } catch (error) {
+    console.error("Error fetching popular channels:", error);
+    return [];
+  }
+}

@@ -12,7 +12,7 @@ export default async function CategoryGrid() {
   }
 
   return (
-    <section className="pb-8 md:pb-12 mb-10">
+    <section className="pb-8 md:pb-12">
       <div className="container mx-auto">
         <h2 className="text-2xl md:text-3xl font-bold text-center mb-6 md:mb-8 text-neutral-800 dark:text-neutral-100">
           Explore Categories

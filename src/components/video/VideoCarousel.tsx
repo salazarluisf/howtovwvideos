@@ -70,7 +70,7 @@ export function VideoCarousel({
           {videos.map((video, index) => (
             <CarouselItem
               key={video.id || index}
-              className={`pl-4 flex-shrink-0 ${itemClasses}`}
+              className={`pl-2 flex-shrink-0 basis-1/4`}
             >
               <div className="p-1 h-full">
                 <VideoCard video={video} />
