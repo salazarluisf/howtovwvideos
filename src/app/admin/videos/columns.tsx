@@ -91,7 +91,7 @@ export const columns: ColumnDef<VideoForTable>[] = [
     ),
     cell: ({ row }) => (
       <div className="flex space-x-2">
-        <span className="max-w-[400px] truncate font-medium">
+        <span className="max-w-[300px] truncate font-medium">
           <Link
             href={`/admin/videos/${row.original.id}/edit`}
             className="hover:underline"
@@ -106,8 +106,31 @@ export const columns: ColumnDef<VideoForTable>[] = [
     accessorKey: "slug",
     header: "Slug",
     cell: ({ row }) => (
-      <div className="font-mono text-xs">{row.getValue("slug")}</div>
+      <div className="font-mono max-w-[200px] truncate text-xs">
+        {row.getValue("slug")}
+      </div>
     ),
+  },
+  {
+    accessorKey: "status",
+    header: ({ column }) => (
+      <Button
+        variant="ghost"
+        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      >
+        Status
+        <ArrowUpDown className="ml-2 h-4 w-4" />
+      </Button>
+    ),
+    cell: ({ row }) => {
+      const status = row.original.status;
+      return (
+        <Badge variant={status === "PUBLISHED" ? "default" : "secondary"}>
+          {formatVideoStatus(status)}
+        </Badge>
+      );
+    },
+    filterFn: "arrIncludesSome",
   },
   {
     accessorKey: "categories",
@@ -162,6 +185,24 @@ export const columns: ColumnDef<VideoForTable>[] = [
     filterFn: "arrIncludesSome",
   },
   {
+    accessorKey: "channel",
+    header: "Channel Slug",
+    cell: ({ row }) => {
+      const channel = row.original.channel;
+      if (!channel) {
+        return (
+          <span className="text-neutral-500 dark:text-neutral-400">N/A</span>
+        );
+      }
+      return (
+        <div className="flex flex-wrap gap-1">
+          <Link href={`/admin/channels/${channel.id}`}>{channel.slug}</Link>
+        </div>
+      );
+    },
+    filterFn: "arrIncludesSome",
+  },
+  {
     accessorKey: "popularityScore",
     header: ({ column }) => (
       <Button
@@ -180,27 +221,6 @@ export const columns: ColumnDef<VideoForTable>[] = [
         </div>
       );
     },
-  },
-  {
-    accessorKey: "status",
-    header: ({ column }) => (
-      <Button
-        variant="ghost"
-        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-      >
-        Status
-        <ArrowUpDown className="ml-2 h-4 w-4" />
-      </Button>
-    ),
-    cell: ({ row }) => {
-      const status = row.original.status;
-      return (
-        <Badge variant={status === "PUBLISHED" ? "default" : "secondary"}>
-          {formatVideoStatus(status)}
-        </Badge>
-      );
-    },
-    filterFn: "arrIncludesSome",
   },
   {
     accessorKey: "createdAt",

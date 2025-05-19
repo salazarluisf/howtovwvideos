@@ -191,6 +191,28 @@ export const columns: ColumnDef<Channel>[] = [
     ),
   },
   {
+    accessorKey: "popularityScore",
+    header: ({ column }) => (
+      <Button
+        variant="ghost"
+        onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      >
+        Score
+        <ArrowUpDown className="ml-2 h-4 w-4" />
+      </Button>
+    ),
+    cell: ({ row }) => {
+      const score = row.original.popularityScore;
+      return (
+        <div className="text-center font-mono">
+          {score === null || score === undefined || score === 0.0
+            ? ""
+            : score.toFixed(4)}
+        </div>
+      );
+    },
+  },
+  {
     accessorKey: "url",
     header: "URL",
     cell: ({ row }) => (

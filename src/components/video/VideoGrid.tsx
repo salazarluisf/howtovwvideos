@@ -56,10 +56,18 @@ async function fetchPublishedVideos({
 
   // Add search query if provided
   if (searchQuery) {
-    whereClause.OR = [
-      { title: { contains: searchQuery, mode: "insensitive" } },
-      { description: { contains: searchQuery, mode: "insensitive" } },
-    ];
+    // Check if it's a channel search
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8); // Remove 'channel:' prefix
+      whereClause.channel = {
+        slug: channelSlug,
+      };
+    } else {
+      whereClause.OR = [
+        { title: { contains: searchQuery, mode: "insensitive" } },
+        { description: { contains: searchQuery, mode: "insensitive" } },
+      ];
+    }
   }
 
   if (vwTypeSlug) {
@@ -154,10 +162,18 @@ export default async function VideoGrid({
 
   // Add search query if provided
   if (searchQuery) {
-    whereClause.OR = [
-      { title: { contains: searchQuery, mode: "insensitive" } },
-      { description: { contains: searchQuery, mode: "insensitive" } },
-    ];
+    // Check if it's a channel search
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8); // Remove 'channel:' prefix
+      whereClause.channel = {
+        slug: channelSlug,
+      };
+    } else {
+      whereClause.OR = [
+        { title: { contains: searchQuery, mode: "insensitive" } },
+        { description: { contains: searchQuery, mode: "insensitive" } },
+      ];
+    }
   }
 
   if (vwTypeSlug) {
@@ -192,7 +208,12 @@ export default async function VideoGrid({
     // Determine the base path for redirection
     let basePath = "/";
     if (searchQuery) {
-      basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+      if (searchQuery.startsWith("channel:")) {
+        const channelSlug = searchQuery.slice(8);
+        basePath = `/channel/${channelSlug}`;
+      } else {
+        basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+      }
     } else if (vwTypeSlug) {
       basePath = `/type/${vwTypeSlug}`;
     } else if (categorySlug) {
@@ -246,7 +267,12 @@ export default async function VideoGrid({
   // Determine basePath for pagination
   let basePath = "/";
   if (searchQuery) {
-    basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8);
+      basePath = `/channel/${channelSlug}`;
+    } else {
+      basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+    }
   } else if (vwTypeSlug) {
     basePath = `/type/${vwTypeSlug}`;
   } else if (categorySlug) {
