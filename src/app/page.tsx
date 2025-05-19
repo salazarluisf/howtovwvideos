@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: HomePageProps) {
           <div className="container mx-auto">
             <VideoCarousel
               videos={recentPopularVideos}
-              title="Popular Videos This Week"
+              title="Popular This Week"
               itemsPerPageMap={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }}
             />
           </div>
@@ -54,7 +54,7 @@ export default async function Home({ searchParams }: HomePageProps) {
           <div className="container mx-auto">
             <VideoCarousel
               videos={recentlyPublishedVideos}
-              title="Recently Published Videos"
+              title="Recently Published"
               itemsPerPageMap={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }}
             />
           </div>
