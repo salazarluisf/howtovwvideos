@@ -119,9 +119,7 @@ export default async function VWTypeCategoryPage({
   return (
     <>
       <h1 className="text-3xl font-bold mb-6 sm:mb-8">
-        {vwTypeData.name === "All"
-          ? `${categoryName} Videos`
-          : `${vwTypeData.name} ${categoryName} Videos`}
+        {`${vwTypeData.name} ${categoryName} Videos`}
       </h1>
       <VideoGrid
         currentPage={validCurrentPage}

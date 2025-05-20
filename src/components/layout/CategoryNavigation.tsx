@@ -17,7 +17,7 @@ export default function CategoryNavigation({
     // Extract VW type from pathname (e.g., /vwtype/category/slug -> vwtype)
     const pathParts = pathname.split("/");
     const vwType = pathParts[1] || "";
-    setCurrentVWType(vwType);
+    setCurrentVWType(vwType === "tag" ? "all" : vwType);
   }, [pathname]);
 
   if (!categories || categories.length === 0) {

@@ -8,7 +8,7 @@ export default async function VWTypeNavigation() {
     return null;
   }
 
-  const vwTypeLinks = result.data;
+  const vwTypeLinks = [{ id: 0, name: "All", slug: "all" }, ...result.data];
 
   return (
     <nav className="flex flex-wrap justify-center items-center gap-x-3 gap-y-2 sm:gap-x-4 order-last sm:order-none w-full sm:w-auto">
