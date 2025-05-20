@@ -5,6 +5,15 @@ import { List } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CategoryBasicInfo } from "@/app/_actions/categoryActions";
+
+const getLinkClassName = (isActive: boolean) => {
+  return `block text-sm transition-colors py-1 px-2 rounded-md hover:bg-neutral-200 dark:hover:bg-neutral-700 ${
+    isActive
+      ? "text-blue-600 dark:text-blue-400 bg-neutral-200 dark:bg-neutral-700 font-medium"
+      : "text-neutral-600 hover:text-blue-600 dark:text-neutral-300 dark:hover:text-blue-400"
+  }`;
+};
+
 export default function CategoryNavigation({
   categories,
 }: {
@@ -12,12 +21,16 @@ export default function CategoryNavigation({
 }) {
   const pathname = usePathname();
   const [currentVWType, setCurrentVWType] = useState<string>("");
+  const [currentCategory, setCurrentCategory] = useState<string>("");
 
   useEffect(() => {
-    // Extract VW type from pathname (e.g., /vwtype/category/slug -> vwtype)
+    // Extract VW type and category from pathname (e.g., /vwtype/category/slug -> vwtype, category)
     const pathParts = pathname.split("/");
     const vwType = pathParts[1] || "";
+    const category = pathParts[2] || "";
+
     setCurrentVWType(vwType === "tag" ? "all" : vwType);
+    setCurrentCategory(category);
   }, [pathname]);
 
   if (!categories || categories.length === 0) {
@@ -47,14 +60,15 @@ export default function CategoryNavigation({
       <nav>
         <ul className="space-y-1">
           {categoriesWithSlugs.map((category) => {
-            // Ensure category.slug is a non-empty string before using it
-            if (!category.slug) return null; // Should be caught by filter, but as a safeguard
+            if (!category.slug) return null;
+
+            const isActive = currentCategory === category.slug;
 
             return (
               <li key={category.id}>
                 <Link
                   href={`/${currentVWType}/${category.slug}`}
-                  className="block text-sm text-neutral-600 hover:text-blue-600 dark:text-neutral-300 dark:hover:text-blue-400 transition-colors py-1 px-2 rounded-md hover:bg-neutral-200 dark:hover:bg-neutral-700"
+                  className={getLinkClassName(isActive)}
                 >
                   {category.name}
                 </Link>

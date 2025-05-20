@@ -2,8 +2,11 @@ import Link from "next/link";
 import SearchBar from "@/components/forms/SearchBar";
 import VWTypeNavigation from "@/components/layout/VWTypeNavigation";
 import { Suspense } from "react";
+import { fetchNavigationVWTypes } from "@/app/(public)/[vwType]/_actions/vwTypeActions";
 
 export default async function Header() {
+  const { data: vwTypes } = await fetchNavigationVWTypes();
+
   return (
     <header className="bg-neutral-800 text-neutral-100 p-4 shadow-md sticky top-0 z-50">
       <div className="container mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
@@ -13,7 +16,7 @@ export default async function Header() {
           </Link>
         </h1>
 
-        <VWTypeNavigation />
+        <VWTypeNavigation vwTypes={vwTypes || []} />
 
         <div className="w-full hidden md:block sm:w-auto max-w-xs sm:max-w-sm md:max-w-md lg:max-w-lg xl:max-w-xl">
           <Suspense fallback={<div>Loading search...</div>}>

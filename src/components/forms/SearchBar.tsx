@@ -29,7 +29,7 @@ export default function SearchBar() {
 
       if (newValue === "") {
         if (pathname === "/search") {
-          router.push("/");
+          router.push("/all");
         } else {
           const newParams = new URLSearchParams(currentSearchParams.toString());
           newParams.delete("q");
