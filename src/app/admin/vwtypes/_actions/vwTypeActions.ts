@@ -448,11 +448,6 @@ export async function fetchNavigationVWTypes(): Promise<
 > {
   try {
     const vwTypes = await prisma.vWType.findMany({
-      where: {
-        NOT: {
-          slug: "all",
-        },
-      },
       select: { id: true, name: true, slug: true },
       orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
     });

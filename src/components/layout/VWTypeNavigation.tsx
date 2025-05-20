@@ -15,7 +15,7 @@ export default async function VWTypeNavigation() {
       {vwTypeLinks.map((item) => (
         <Link
           key={item.id}
-          href={`/type/${item.slug}`}
+          href={`/${item.slug}`}
           className="text-sm hover:text-blue-300 transition-colors px-1 py-1 sm:px-2"
         >
           {item.name}

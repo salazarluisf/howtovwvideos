@@ -1,29 +1,41 @@
-import Link from "next/link";
-import { fetchPublicCategories } from "@/app/admin/categories/_actions/categoryActions";
-import { List } from "lucide-react";
+"use client";
 
-export default async function CategoryNavigation() {
-  const result = await fetchPublicCategories();
-  if (!result.success || !result.data || result.data.length === 0) {
+import Link from "next/link";
+import { List } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { CategoryBasicInfo } from "@/app/_actions/categoryActions";
+export default function CategoryNavigation({
+  categories,
+}: {
+  categories: CategoryBasicInfo[];
+}) {
+  const pathname = usePathname();
+  const [currentVWType, setCurrentVWType] = useState<string>("");
+
+  useEffect(() => {
+    // Extract VW type from pathname (e.g., /vwtype/category/slug -> vwtype)
+    const pathParts = pathname.split("/");
+    const vwType = pathParts[1] || "";
+    setCurrentVWType(vwType);
+  }, [pathname]);
+
+  if (!categories || categories.length === 0) {
     console.log(
-      "[CategoryNavigation] No categories to display or fetch error.",
+      "[CategoryNavigation] No categories provided or categories array is empty.",
     );
-    if (!result.success) {
-      console.error(
-        "[CategoryNavigation] Error fetching categories:",
-        result.error,
-      );
-    }
     return null;
   }
 
-  const categories = result.data;
   const categoriesWithSlugs = categories.filter(
-    (category) => category.slug !== null,
+    (category) =>
+      category.slug !== null &&
+      category.slug !== undefined &&
+      category.slug.trim() !== "",
   );
 
   if (categoriesWithSlugs.length === 0) {
-    console.log("[CategoryNavigation] All fetched categories lack slugs.");
+    console.log("[CategoryNavigation] No categories with valid slugs found.");
     return null;
   }
 
@@ -35,10 +47,13 @@ export default async function CategoryNavigation() {
       <nav>
         <ul className="space-y-1">
           {categoriesWithSlugs.map((category) => {
+            // Ensure category.slug is a non-empty string before using it
+            if (!category.slug) return null; // Should be caught by filter, but as a safeguard
+
             return (
               <li key={category.id}>
                 <Link
-                  href={`/category/${category.slug}`}
+                  href={`/${currentVWType}/${category.slug}`}
                   className="block text-sm text-neutral-600 hover:text-blue-600 dark:text-neutral-300 dark:hover:text-blue-400 transition-colors py-1 px-2 rounded-md hover:bg-neutral-200 dark:hover:bg-neutral-700"
                 >
                   {category.name}

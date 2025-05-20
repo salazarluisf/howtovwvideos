@@ -70,19 +70,26 @@ async function fetchPublishedVideos({
     }
   }
 
+  // Handle VW type filter
   if (vwTypeSlug) {
     whereClause.vwTypes = {
       some: {
         OR: [{ vwType: { slug: vwTypeSlug } }, { vwType: { slug: "all" } }],
       },
     };
-  } else if (categorySlug) {
+  }
+
+  // Handle category filter
+  if (categorySlug) {
     whereClause.categories = {
       some: {
         category: { slug: categorySlug },
       },
     };
-  } else if (tagSlug) {
+  }
+
+  // Handle tag filter
+  if (tagSlug) {
     whereClause.tags = {
       some: {
         tag: { slug: tagSlug },
@@ -176,19 +183,26 @@ export default async function VideoGrid({
     }
   }
 
+  // Handle VW type filter
   if (vwTypeSlug) {
     whereClause.vwTypes = {
       some: {
         OR: [{ vwType: { slug: vwTypeSlug } }, { vwType: { slug: "all" } }],
       },
     };
-  } else if (categorySlug) {
+  }
+
+  // Handle category filter
+  if (categorySlug) {
     whereClause.categories = {
       some: {
         category: { slug: categorySlug },
       },
     };
-  } else if (tagSlug) {
+  }
+
+  // Handle tag filter
+  if (tagSlug) {
     whereClause.tags = {
       some: {
         tag: { slug: tagSlug },
@@ -214,6 +228,8 @@ export default async function VideoGrid({
       } else {
         basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
       }
+    } else if (vwTypeSlug && categorySlug) {
+      basePath = `/${vwTypeSlug}/${categorySlug}`;
     } else if (vwTypeSlug) {
       basePath = `/type/${vwTypeSlug}`;
     } else if (categorySlug) {
@@ -273,6 +289,8 @@ export default async function VideoGrid({
     } else {
       basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
     }
+  } else if (vwTypeSlug && categorySlug) {
+    basePath = `/${vwTypeSlug}/${categorySlug}`;
   } else if (vwTypeSlug) {
     basePath = `/type/${vwTypeSlug}`;
   } else if (categorySlug) {

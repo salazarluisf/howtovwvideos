@@ -3,23 +3,22 @@ import { prisma } from "@/lib/db";
 import { type VWType as VWTypeModel } from "@generated/prisma";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import { cache } from "react";
 
-async function getVWTypeBySlug(
-  slug: string | undefined,
-): Promise<VWTypeModel | null> {
-  if (!slug) {
-    return null;
-  }
-  try {
-    const vwType = await prisma.vWType.findUnique({
-      where: { slug },
-    });
-    return vwType;
-  } catch (error) {
-    console.error(`Error fetching VWType by slug '${slug}':`, error);
-    return null;
-  }
-}
+export const getVWTypeBySlug = cache(
+  async (slug: string | undefined): Promise<VWTypeModel | null> => {
+    if (!slug) return null;
+    try {
+      const vwType = await prisma.vWType.findUnique({
+        where: { slug },
+      });
+      return vwType;
+    } catch (error) {
+      console.error(`Error fetching VWType by slug '${slug}':`, error);
+      return null;
+    }
+  },
+);
 
 function formatVWTypeName(name: string): string {
   return name;
@@ -28,9 +27,9 @@ function formatVWTypeName(name: string): string {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ vwType: string }>;
 }): Promise<Metadata> {
-  const vwTypeSlug = (await params).slug;
+  const vwTypeSlug = (await params).vwType;
   const vwTypeData = await getVWTypeBySlug(vwTypeSlug);
 
   if (!vwTypeData) {
@@ -56,7 +55,7 @@ export async function generateStaticParams() {
       select: { slug: true },
     });
     return vwTypes.map((type: { slug: string }) => ({
-      slug: type.slug,
+      vwType: type.slug,
     }));
   } catch (error) {
     console.error(
@@ -71,17 +70,11 @@ export default async function VWTypePage({
   params,
   searchParams,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ vwType: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const vwTypeSlug = (await params).slug;
+  const vwTypeSlug = (await params).vwType;
 
-  // If the slug is "all", immediately show a 404 page as we don't want a dedicated "all" page.
-  if (vwTypeSlug === "all") {
-    notFound();
-  }
-
-  // For any other slug, proceed to fetch the VWType data.
   const vwTypeData = await getVWTypeBySlug(vwTypeSlug);
 
   if (!vwTypeData) {
