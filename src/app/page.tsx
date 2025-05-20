@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       <Header />
       <HeroCarousel />
 
-      <section className="md:py-12 md:mt-[-100px] z-15">
+      <section className="md:pt-12 md:mt-[-100px] z-15">
         {/* Recently Popular Videos Carousel Section */}
         {recentPopularVideos && recentPopularVideos.length > 0 && (
           <div className="container mx-auto">
