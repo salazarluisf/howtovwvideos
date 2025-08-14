@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { cache } from "react";
 
-export const getVWTypeBySlug = cache(
+const getVWTypeBySlug = cache(
   async (slug: string | undefined): Promise<VWTypeModel | null> => {
     if (!slug) return null;
     try {

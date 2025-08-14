@@ -121,15 +121,6 @@ export default async function PublicVideoPage({ params }: Props) {
                 </div>
               )}
 
-              <div className="pt-2">
-                <div className="text-sm font-medium text-gray-300 mb-1">
-                  Status
-                </div>
-                <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-700/50 text-gray-200">
-                  {videoData.status}
-                </div>
-              </div>
-
               {videoData.categories && videoData.categories.length > 0 && (
                 <div>
                   <div className="text-sm font-medium text-gray-300 mb-2">

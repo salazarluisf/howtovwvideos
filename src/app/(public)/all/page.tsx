@@ -13,9 +13,9 @@ export const metadata: Metadata = {
 export default async function AllVideosPage({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const pageSearchParam = searchParams?.page;
+  const pageSearchParam = (await searchParams)?.page;
   const currentPage =
     pageSearchParam && typeof pageSearchParam === "string"
       ? parseInt(pageSearchParam, 10)

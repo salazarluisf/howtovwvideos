@@ -317,7 +317,7 @@ export async function calculateChannelPopularityScore(
       Math.log10(subscriberCount + 1) * 4 + // Weighted subscriber size
       Math.log10(totalViews + 1) * 3 + // Total video views
       Math.log10(totalVideos + 1) * 1.5 + // Channel activity
-      Math.log10(importedVideoCount + 1) * 5; // Relevance to your site
+      Math.log10(importedVideoCount + 1) * 8; // Relevance to your site
 
     // Update the channel with the new score
     await prisma.channel.update({

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { cache } from "react";
 
-export const getCategoryBySlug = cache(
+const getCategoryBySlug = cache(
   async (slug: string | undefined): Promise<CategoryModel | null> => {
     if (!slug) return null;
     try {
@@ -28,9 +28,9 @@ function formatCategoryName(name: string): string {
 export async function generateMetadata({
   params,
 }: {
-  params: { category: string };
+  params: Promise<{ category: string }>;
 }): Promise<Metadata> {
-  const categorySlug = params.category;
+  const categorySlug = (await params).category;
   const categoryData = await getCategoryBySlug(categorySlug);
 
   if (!categoryData) {
@@ -73,17 +73,17 @@ export default async function AllCategoryPage({
   params,
   searchParams,
 }: {
-  params: { category: string };
-  searchParams: { [key: string]: string | string[] | undefined };
+  params: Promise<{ category: string }>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const categorySlug = params.category;
+  const categorySlug = (await params).category;
   const categoryData = await getCategoryBySlug(categorySlug);
 
   if (!categoryData) {
     notFound();
   }
 
-  const pageSearchParam = searchParams?.page;
+  const pageSearchParam = (await searchParams)?.page;
   const currentPage =
     pageSearchParam && typeof pageSearchParam === "string"
       ? parseInt(pageSearchParam, 10)
