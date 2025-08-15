@@ -96,7 +96,7 @@ export default function PredefinedBatchImportSection() {
       try {
         const results = await importVideosBatch({
           searchQuery: searchTerm,
-          maxResults: 100, // You can adjust this or make it configurable
+          maxResults: 50, // reduce per-run quota; was 100
         });
 
         // Update with results
@@ -117,6 +117,14 @@ export default function PredefinedBatchImportSection() {
         toast.success(`Completed "${searchTerm}"`, {
           description: `${successCount} videos imported successfully.`,
         });
+        // If quota exceeded for this term, stop remaining terms
+        const quotaError = results.find(
+          (r) => !r.success && r.error?.toLowerCase().includes("quota"),
+        );
+        if (quotaError) {
+          toast.error("YouTube quota exceeded. Stopping batch early.");
+          break;
+        }
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : "Unknown error";

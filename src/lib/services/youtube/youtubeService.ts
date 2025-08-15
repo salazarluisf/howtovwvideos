@@ -418,11 +418,20 @@ export async function searchYouTubeVideos(
       const detailsData = await detailsRes.json();
 
       if (!detailsRes.ok) {
+        const errorMessage =
+          detailsData?.error?.message ||
+          "Unknown API error during videos detail fetch.";
+        const isQuotaError = detailsData?.error?.errors?.some(
+          (e: YouTubeApiError) => e.reason === "quotaExceeded",
+        );
         console.warn(
           "Failed to fetch video details for chunk:",
           chunk,
           detailsData?.error || detailsData,
         );
+        if (isQuotaError) {
+          return { success: false, error: errorMessage, quotaExceeded: true };
+        }
         continue;
       }
 
