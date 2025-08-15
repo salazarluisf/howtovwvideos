@@ -3,11 +3,15 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Channel } from "@generated/prisma";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Sparkles } from "lucide-react";
 import { DataTable, BulkAction } from "@/components/ui/dataTable";
 import { columns } from "./columns";
 import { ChannelForm } from "./ChannelForm";
-import { getChannels, bulkDeleteChannels } from "./_actions/channelActions";
+import {
+  getChannels,
+  bulkDeleteChannels,
+  bulkCalculatePopularityScores,
+} from "./_actions/channelActions";
 import type {
   SortingState,
   ColumnFiltersState,
@@ -42,7 +46,7 @@ export function ChannelsClient() {
   const [globalFilter, setGlobalFilter] = useState("");
   const [pagination, setPagination] = useState({
     pageIndex: 0,
-    pageSize: 10,
+    pageSize: 50,
   });
 
   // Load channels
@@ -108,8 +112,41 @@ export function ChannelsClient() {
     }
   }, [channelsToBulkDelete, loadChannels]);
 
+  const handleBulkCalculateScores = useCallback(
+    async (selectedRows: Row<Channel>[]) => {
+      if (selectedRows.length === 0) {
+        toast.info("No channels selected for score calculation.");
+        return;
+      }
+
+      try {
+        const selectedIds = selectedRows.map((row) => row.original.id);
+        const result = await bulkCalculatePopularityScores(selectedIds);
+
+        if (result.success) {
+          toast.success(
+            result.message || "Popularity scores updated successfully",
+          );
+          setRowSelection({});
+          loadChannels(); // Reload the table
+        } else {
+          toast.error(result.error || "Failed to update popularity scores");
+        }
+      } catch (error) {
+        toast.error("An unexpected error occurred while calculating scores");
+        console.error("Calculate scores error:", error);
+      }
+    },
+    [loadChannels],
+  );
+
   const bulkActions: BulkAction<Channel>[] = useMemo(
     () => [
+      {
+        label: "Calculate Popularity Scores",
+        icon: Sparkles,
+        action: handleBulkCalculateScores,
+      },
       {
         label: "Delete Selected",
         icon: Trash2,
@@ -117,7 +154,7 @@ export function ChannelsClient() {
         isDestructive: true,
       },
     ],
-    [handleBulkDeleteRequest],
+    [handleBulkCalculateScores, handleBulkDeleteRequest],
   );
 
   if (isLoading) {

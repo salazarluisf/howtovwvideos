@@ -11,12 +11,16 @@ export interface ChannelForPublic {
   description: string | null;
   createdAt: Date;
   videoCount: number;
+  subscriberCount: number | null;
+  thumbnailUrl: string | null;
+  url: string | null;
+  popularityScore: number | null;
 }
 
-// Fetch a single channel by slug
+// Fetch channel by slug for public page
 export async function getChannelBySlug(
   slug: string,
-): Promise<ActionResponse<ChannelForPublic>> {
+): Promise<ChannelForPublic | null> {
   try {
     const channel = await prisma.channel.findUnique({
       where: { slug },
@@ -35,25 +39,24 @@ export async function getChannelBySlug(
     });
 
     if (!channel) {
-      return { success: false, message: "Channel not found." };
+      return null;
     }
 
     return {
-      success: true,
-      data: {
-        id: channel.id,
-        name: channel.name,
-        slug: channel.slug,
-        description: channel.description,
-        createdAt: channel.createdAt,
-        videoCount: channel._count.videos,
-      },
+      id: channel.id,
+      name: channel.name,
+      slug: channel.slug,
+      description: channel.description,
+      createdAt: channel.createdAt,
+      videoCount: channel._count.videos,
+      subscriberCount: channel.subscriberCount,
+      thumbnailUrl: channel.thumbnailUrl,
+      url: channel.url,
+      popularityScore: channel.popularityScore,
     };
   } catch (error) {
     console.error(`Error fetching channel by slug ${slug}:`, error);
-    const errorMessage =
-      error instanceof Error ? error.message : "An unknown error occurred.";
-    return { success: false, message: errorMessage };
+    return null;
   }
 }
 
@@ -104,6 +107,10 @@ export async function fetchNavigationChannels(
         description: channel.description,
         createdAt: channel.createdAt,
         videoCount: channel._count.videos,
+        subscriberCount: channel.subscriberCount,
+        thumbnailUrl: channel.thumbnailUrl,
+        url: channel.url,
+        popularityScore: channel.popularityScore,
       }),
     );
 
@@ -117,5 +124,56 @@ export async function fetchNavigationChannels(
       error: errorMessage,
       message: errorMessage,
     };
+  }
+}
+
+// Fetch popular channels for homepage
+export async function getPopularChannels(
+  limit: number = 8,
+): Promise<ChannelForPublic[]> {
+  try {
+    const channels = await prisma.channel.findMany({
+      where: {
+        popularityScore: { not: null },
+        videos: {
+          some: {
+            status: VideoStatus.PUBLISHED,
+            isHowToVWVideo: true,
+          },
+        },
+      },
+      include: {
+        _count: {
+          select: {
+            videos: {
+              where: {
+                status: VideoStatus.PUBLISHED,
+                isHowToVWVideo: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        popularityScore: "desc",
+      },
+      take: limit,
+    });
+
+    return channels.map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      slug: channel.slug,
+      description: channel.description,
+      createdAt: channel.createdAt,
+      videoCount: channel._count.videos,
+      subscriberCount: channel.subscriberCount,
+      thumbnailUrl: channel.thumbnailUrl,
+      url: channel.url,
+      popularityScore: channel.popularityScore,
+    }));
+  } catch (error) {
+    console.error("Error fetching popular channels:", error);
+    return [];
   }
 }

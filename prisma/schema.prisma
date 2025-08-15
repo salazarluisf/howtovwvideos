@@ -22,6 +22,7 @@ model Video {
   categories      CategoriesOnVideos[]
   vwTypes         VWTypesOnVideos[]
   tags            TagsOnVideos[]
+  analysisLogs    AnalysisLog[]
   slug            String?              @unique
   processingError String?
   sourceKeyword   String?
@@ -103,19 +104,6 @@ model TagsOnVideos {
   @@id([videoId, tagId])
 }
 
-enum VideoStatus {
-  DRAFT
-  PUBLISHED
-  ARCHIVED
-  REJECTED
-  UNAVAILABLE
-}
-
-enum VideoPlatform {
-  YOUTUBE
-  VIMEO
-}
-
 model SearchLog {
   id               Int      @id @default(autoincrement())
   term             String
@@ -127,31 +115,69 @@ model SearchLog {
   @@index([term])
 }
 
-// New Channel Model
+model AnalysisLog {
+  id               Int          @id @default(autoincrement())
+  youtubeVideoId   String
+  model            String
+  isHowToVWVideo   Boolean?
+  categories       Json?
+  vwTypes          Json?
+  tags             Json?
+  confidence       Float?
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  decisionStatus   VideoStatus?
+  source           String?
+  error            String?
+  createdAt        DateTime     @default(now())
+
+  videoId Int?
+  video   Video? @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@index([youtubeVideoId])
+  @@index([createdAt])
+}
+
 model Channel {
   id                Int           @id @default(autoincrement())
-  platformChannelId String // ID from the platform (e.g. YouTube channel ID)
-  platform          VideoPlatform // To distinguish between YouTube, Vimeo channels etc.
+  platformChannelId String
+  platform          VideoPlatform
   name              String
-  url               String // URL to the channel page
+  url               String
   description       String?
   thumbnailUrl      String?
-  customUrl         String? // Optional custom URL (e.g. youtube.com/c/ChannelName)
-  country           String? // Optional channel country
-  slug              String        @unique // URL-friendly version of the name
+  customUrl         String?
+  country           String?
+  slug              String        @unique
 
   videoCount      Int?    @default(0)
   subscriberCount Int?    @default(0)
-  viewCount       BigInt? @default(0) // Channel total views can be large
+  viewCount       BigInt? @default(0)
+  popularityScore Float?  @default(0)
 
-  publishedAt DateTime? // Channel creation/publication date
+  publishedAt DateTime?
 
-  videos Video[] // Relation to videos this channel has
+  videos Video[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([platform, platformChannelId]) // Ensure platform-specific channel ID is unique per platform
+  @@unique([platform, platformChannelId])
   @@index([name])
   @@index([platformChannelId])
+}
+
+enum VideoStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+  NEEDS_REVIEW
+  REJECTED
+  UNAVAILABLE
+}
+
+enum VideoPlatform {
+  YOUTUBE
+  VIMEO
 }

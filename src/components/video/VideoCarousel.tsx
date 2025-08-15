@@ -20,17 +20,17 @@ interface VideoCarouselProps {
     md?: number;
     lg?: number;
     xl?: number;
-    base?: number; // Default for smallest screens
+    base?: number;
   };
 }
 
 export function VideoCarousel({
   videos,
   title,
-  itemsPerPageMap = { base: 1, sm: 2, md: 3, lg: 4, xl: 5 },
+  itemsPerPageMap = { base: 1, sm: 2, md: 3, lg: 4, xl: 4 },
 }: VideoCarouselProps) {
   if (!videos || videos.length === 0) {
-    return null; // Or a message indicating no videos
+    return null;
   }
 
   const getBasisClass = (count: number | undefined) => {
@@ -55,9 +55,11 @@ export function VideoCarousel({
     .join(" ");
 
   return (
-    <div className="w-full pb-6">
+    <div className="w-full pb-12">
       {title && (
-        <h2 className="text-2xl font-semibold mb-4 md:px-2 sm:px-0">{title}</h2>
+        <h2 className="text-2xl md:text-3xl font-bold mb-4 text-neutral-800 dark:text-neutral-100">
+          {title}
+        </h2>
       )}
       <Carousel
         opts={{
@@ -66,11 +68,12 @@ export function VideoCarousel({
         }}
         className="w-full"
       >
-        <CarouselContent className="-ml-4">
+        <CarouselContent className="-ml-2">
           {videos.map((video, index) => (
             <CarouselItem
               key={video.id || index}
-              className={`pl-4 flex-shrink-0 ${itemClasses}`}
+              // className={`pl-2 flex-shrink-0 basis-full sm:basis-1/2 md:basis-1/3 lg:basis-1/4 xl:basis-1/4`}
+              className={`pl-2 flex-shrink-0 ${itemClasses}`}
             >
               <div className="p-1 h-full">
                 <VideoCard video={video} />

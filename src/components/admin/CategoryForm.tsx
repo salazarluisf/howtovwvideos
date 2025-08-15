@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import slugify from "slugify";
 
 interface CategoryFormProps {
   initialData?: Partial<CategoryFormData>;
@@ -49,9 +50,24 @@ export default function CategoryForm({
           name="name"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Category Name</FormLabel>
+              <FormLabel>Name</FormLabel>
               <FormControl>
-                <Input placeholder="e.g., Engine, Brakes" {...field} />
+                <Input
+                  placeholder="Enter category name..."
+                  {...field}
+                  onChange={(e) => {
+                    field.onChange(e);
+                    // Auto-generate slug from name if slug is empty
+                    const currentSlug = form.getValues("slug");
+                    if (!currentSlug) {
+                      form.setValue(
+                        "slug",
+                        slugify(e.target.value, { lower: true, strict: true }),
+                        { shouldValidate: true },
+                      );
+                    }
+                  }}
+                />
               </FormControl>
               <FormDescription>
                 The name of the category (must be unique).
@@ -63,15 +79,20 @@ export default function CategoryForm({
 
         <FormField
           control={form.control}
-          name="name"
+          name="slug"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Slug</FormLabel>
+              <FormLabel>Slug (Optional)</FormLabel>
               <FormControl>
-                <Input placeholder="e.g., engine-brakes" {...field} />
+                <Input
+                  placeholder="Enter category slug..."
+                  {...field}
+                  value={field.value ?? ""}
+                />
               </FormControl>
               <FormDescription>
-                The slug of the category (must be unique).
+                URL-friendly version of the name. Will be auto-generated from
+                the name if left empty.
               </FormDescription>
               <FormMessage />
             </FormItem>

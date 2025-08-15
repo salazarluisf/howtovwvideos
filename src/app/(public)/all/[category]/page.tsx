@@ -3,23 +3,24 @@ import { prisma } from "@/lib/db";
 import { type Category as CategoryModel } from "@generated/prisma";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import { cache } from "react";
 
-async function getCategoryBySlug(
-  slug: string | undefined,
-): Promise<CategoryModel | null> {
-  if (!slug) return null;
-  try {
-    const category = await prisma.category.findUnique({
-      where: { slug },
-    });
-    return category;
-  } catch (error) {
-    console.error(`Error fetching Category by slug '${slug}':`, error);
-    return null;
-  }
-}
+const getCategoryBySlug = cache(
+  async (slug: string | undefined): Promise<CategoryModel | null> => {
+    if (!slug) return null;
+    try {
+      const category = await prisma.category.findUnique({
+        where: { slug },
+      });
+      return category;
+    } catch (error) {
+      console.error(`Error fetching Category by slug '${slug}':`, error);
+      return null;
+    }
+  },
+);
 
-// Helper function to format Category names (if needed, like VWType)
+// Helper function to format Category names
 function formatCategoryName(name: string): string {
   return name;
 }
@@ -27,24 +28,25 @@ function formatCategoryName(name: string): string {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ category: string }>;
 }): Promise<Metadata> {
-  const categorySlug = (await params).slug;
+  const categorySlug = (await params).category;
   const categoryData = await getCategoryBySlug(categorySlug);
 
   if (!categoryData) {
     return {
-      title: "Invalid Category",
-      description: "The requested category does not exist.",
+      title: "Not Found",
+      description: "The requested category could not be found.",
     };
   }
+
   const categoryName = formatCategoryName(categoryData.name);
   return {
-    title: `${categoryName} Videos | ${process.env.NEXT_PUBLIC_SITE_NAME}`,
-    description: `Browse all ${categoryName} videos on ${process.env.NEXT_PUBLIC_SITE_NAME}.`,
+    title: `All ${categoryName} Videos | ${process.env.NEXT_PUBLIC_SITE_NAME}`,
+    description: `Browse all ${categoryName} videos across all VW types on ${process.env.NEXT_PUBLIC_SITE_NAME}.`,
     openGraph: {
-      title: `${categoryName} Videos | ${process.env.NEXT_PUBLIC_SITE_NAME}`,
-      description: `Browse all ${categoryName} videos on ${process.env.NEXT_PUBLIC_SITE_NAME}.`,
+      title: `All ${categoryName} Videos | ${process.env.NEXT_PUBLIC_SITE_NAME}`,
+      description: `Browse all ${categoryName} videos across all VW types on ${process.env.NEXT_PUBLIC_SITE_NAME}.`,
     },
   };
 }
@@ -56,7 +58,7 @@ export async function generateStaticParams() {
       where: { slug: { not: null } }, // Only include categories that have a slug
     });
     return categories.map((cat: { slug: string | null }) => ({
-      slug: cat.slug as string,
+      category: cat.slug as string,
     }));
   } catch (error) {
     console.error(
@@ -67,20 +69,14 @@ export async function generateStaticParams() {
   }
 }
 
-export default async function CategoryPage({
+export default async function AllCategoryPage({
   params,
   searchParams,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ category: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const categorySlug = (await params).slug;
-
-  // If the slug is 'uncategorized', return a 404
-  if (categorySlug === "uncategorized") {
-    notFound();
-  }
-
+  const categorySlug = (await params).category;
   const categoryData = await getCategoryBySlug(categorySlug);
 
   if (!categoryData) {

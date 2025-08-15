@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -23,7 +23,12 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
-import { addChannel, updateChannel } from "./_actions/channelActions";
+import {
+  addChannel,
+  updateChannel,
+  calculateChannelPopularityScore,
+} from "./_actions/channelActions";
+import { Loader2 } from "lucide-react";
 
 const channelSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -33,6 +38,7 @@ const channelSchema = z.object({
   subscriberCount: z.number().optional(),
   videoCount: z.number().optional(),
   description: z.string().optional(),
+  popularityScore: z.number().nullable().optional(),
 });
 
 type ChannelFormData = z.infer<typeof channelSchema>;
@@ -44,6 +50,11 @@ interface ChannelFormProps {
 }
 
 export function ChannelForm({ channel, open, onOpenChange }: ChannelFormProps) {
+  const [isRecalculatingScore, setIsRecalculatingScore] = useState(false);
+  const [currentPopularityScore, setCurrentPopularityScore] = useState<
+    number | null | undefined
+  >(channel?.popularityScore);
+
   const form = useForm<ChannelFormData>({
     resolver: zodResolver(channelSchema),
     defaultValues: {
@@ -54,6 +65,7 @@ export function ChannelForm({ channel, open, onOpenChange }: ChannelFormProps) {
       subscriberCount: 0,
       videoCount: 0,
       description: "",
+      popularityScore: null,
     },
   });
 
@@ -67,11 +79,37 @@ export function ChannelForm({ channel, open, onOpenChange }: ChannelFormProps) {
         subscriberCount: channel.subscriberCount || 0,
         videoCount: channel.videoCount || 0,
         description: channel.description || "",
+        popularityScore: channel.popularityScore,
       });
+      setCurrentPopularityScore(channel.popularityScore);
     } else if (!open) {
       form.reset();
+      setCurrentPopularityScore(null);
     }
   }, [open, channel, form]);
+
+  const handleRecalculateScore = async () => {
+    if (!channel?.id) {
+      toast.error("Channel ID is not available. Cannot recalculate score.");
+      return;
+    }
+    setIsRecalculatingScore(true);
+    try {
+      const result = await calculateChannelPopularityScore(channel.id);
+      if (result.success) {
+        toast.success(result.message);
+        setCurrentPopularityScore(result.newScore);
+      } else {
+        toast.error(result.message);
+      }
+    } catch (error) {
+      toast.error(
+        "An unexpected error occurred while recalculating the score.",
+      );
+      console.error("Recalculate score error:", error);
+    }
+    setIsRecalculatingScore(false);
+  };
 
   const onSubmit = async (data: ChannelFormData) => {
     try {
@@ -201,6 +239,45 @@ export function ChannelForm({ channel, open, onOpenChange }: ChannelFormProps) {
                 </FormItem>
               )}
             />
+
+            {channel && (
+              <FormField
+                control={form.control}
+                name="popularityScore"
+                render={() => (
+                  <FormItem>
+                    <FormLabel>Popularity Score</FormLabel>
+                    <FormControl>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          value={
+                            currentPopularityScore === null ||
+                            currentPopularityScore === undefined
+                              ? ""
+                              : currentPopularityScore.toFixed(4)
+                          }
+                          readOnly
+                          disabled
+                          className="flex-grow bg-background"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          onClick={handleRecalculateScore}
+                          disabled={isRecalculatingScore}
+                          title="Recalculate Score"
+                        >
+                          <Loader2
+                            className={`h-4 w-4 ${isRecalculatingScore ? "animate-spin" : ""}`}
+                          />
+                        </Button>
+                      </div>
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            )}
 
             <FormField
               control={form.control}

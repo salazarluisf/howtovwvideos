@@ -73,6 +73,61 @@ export async function importYouTubeVideo(
     allDbVwTypes.map((vt) => [vt.name.toLowerCase(), vt.slug]),
   );
 
+  // Fetch existing categories for validation
+  const existingCategories = await prisma.category.findMany({
+    select: { id: true, name: true },
+    orderBy: { name: "asc" },
+  });
+  const categoryNameToIdMap = new Map(
+    existingCategories.map((cat) => [cat.name.toLowerCase(), cat.id]),
+  );
+
+  // Find or create "Uncategorized" category for fallback
+  let uncategorizedCategoryId: number | null = null;
+  const uncategorizedCategoryName = "Uncategorized";
+  const uncategorizedCat =
+    existingCategories.find(
+      (cat) =>
+        cat.name.toLowerCase() === uncategorizedCategoryName.toLowerCase(),
+    ) || null;
+
+  if (!uncategorizedCat) {
+    try {
+      const newUncategorizedCat = await prisma.category.create({
+        data: {
+          name: uncategorizedCategoryName,
+          description: "Videos that could not be automatically categorized.",
+        },
+        select: { id: true, name: true }, // Only select what we need
+      });
+      console.log(
+        `Created "${uncategorizedCategoryName}" category with ID: ${newUncategorizedCat.id}`,
+      );
+      uncategorizedCategoryId = newUncategorizedCat.id;
+    } catch (e) {
+      // Handle potential race condition if another process creates it simultaneously
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002"
+      ) {
+        const existingUncategorizedCat = await prisma.category.findUnique({
+          where: { name: uncategorizedCategoryName },
+          select: { id: true, name: true }, // Only select what we need
+        });
+        if (existingUncategorizedCat) {
+          uncategorizedCategoryId = existingUncategorizedCat.id;
+        }
+      } else {
+        console.error(
+          `Failed to create "${uncategorizedCategoryName}" category:`,
+          e,
+        );
+      }
+    }
+  } else {
+    uncategorizedCategoryId = uncategorizedCat.id;
+  }
+
   // Validate that either categoryId or categories are provided IF it's a HowToVWVideo
   if (
     isHowToVWVideo &&
@@ -85,60 +140,68 @@ export async function importYouTubeVideo(
     };
   }
 
-  // Upsert Channel information if available, but only for HowToVW videos
+  // Upsert Channel information if available, but only for HowToVW videos that will be PUBLISHED
   let upsertedChannelId: number | undefined = undefined;
   if (videoData.channel && isHowToVWVideo) {
-    const channel = videoData.channel;
-    const channelPublishedAtDate = channel.publishedAt
-      ? new Date(channel.publishedAt)
-      : null;
+    // Only import channel if video will be PUBLISHED
+    const willBePublished = isHowToVWVideo; // Since we set status to PUBLISHED for HowToVW videos
+    if (willBePublished) {
+      const channel = videoData.channel;
+      const channelPublishedAtDate = channel.publishedAt
+        ? new Date(channel.publishedAt)
+        : null;
 
-    try {
-      const upserted = await prisma.channel.upsert({
-        where: {
-          platform_platformChannelId: {
+      try {
+        const upserted = await prisma.channel.upsert({
+          where: {
+            platform_platformChannelId: {
+              platform: channel.platform,
+              platformChannelId: channel.platformId,
+            },
+          },
+          create: {
             platform: channel.platform,
             platformChannelId: channel.platformId,
+            name: channel.name,
+            slug: slugify(channel.name, { lower: true, strict: true }),
+            url: channel.url,
+            description: channel.description,
+            thumbnailUrl: channel.thumbnailUrl,
+            customUrl: channel.customUrl,
+            country: channel.country,
+            videoCount: channel.videoCount ?? 0,
+            subscriberCount: channel.subscriberCount ?? 0,
+            viewCount: channel.viewCount
+              ? BigInt(channel.viewCount)
+              : BigInt(0),
+            publishedAt:
+              channelPublishedAtDate && !isNaN(channelPublishedAtDate.getTime())
+                ? channelPublishedAtDate
+                : null,
           },
-        },
-        create: {
-          platform: channel.platform,
-          platformChannelId: channel.platformId,
-          name: channel.name,
-          slug: slugify(channel.name, { lower: true, strict: true }),
-          url: channel.url,
-          description: channel.description,
-          thumbnailUrl: channel.thumbnailUrl,
-          customUrl: channel.customUrl,
-          country: channel.country,
-          videoCount: channel.videoCount ?? 0,
-          subscriberCount: channel.subscriberCount ?? 0,
-          viewCount: channel.viewCount ? BigInt(channel.viewCount) : BigInt(0),
-          publishedAt:
-            channelPublishedAtDate && !isNaN(channelPublishedAtDate.getTime())
-              ? channelPublishedAtDate
-              : null,
-        },
-        update: {
-          name: channel.name,
-          url: channel.url,
-          description: channel.description,
-          thumbnailUrl: channel.thumbnailUrl,
-          customUrl: channel.customUrl,
-          country: channel.country,
-          videoCount: channel.videoCount ?? 0,
-          subscriberCount: channel.subscriberCount ?? 0,
-          viewCount: channel.viewCount ? BigInt(channel.viewCount) : BigInt(0),
-          publishedAt:
-            channelPublishedAtDate && !isNaN(channelPublishedAtDate.getTime())
-              ? channelPublishedAtDate
-              : null,
-          updatedAt: new Date(),
-        },
-      });
-      upsertedChannelId = upserted.id;
-    } catch (channelError) {
-      console.error("Error upserting channel:", channelError);
+          update: {
+            name: channel.name,
+            url: channel.url,
+            description: channel.description,
+            thumbnailUrl: channel.thumbnailUrl,
+            customUrl: channel.customUrl,
+            country: channel.country,
+            videoCount: channel.videoCount ?? 0,
+            subscriberCount: channel.subscriberCount ?? 0,
+            viewCount: channel.viewCount
+              ? BigInt(channel.viewCount)
+              : BigInt(0),
+            publishedAt:
+              channelPublishedAtDate && !isNaN(channelPublishedAtDate.getTime())
+                ? channelPublishedAtDate
+                : null,
+            updatedAt: new Date(),
+          },
+        });
+        upsertedChannelId = upserted.id;
+      } catch (channelError) {
+        console.error("Error upserting channel:", channelError);
+      }
     }
   }
 
@@ -226,47 +289,32 @@ export async function importYouTubeVideo(
         }
         categoryIdsToLink.push(categoryId);
       } else if (categories && categories.length > 0) {
+        let foundValidCategory = false;
         for (const name of categories) {
           if (!name.trim()) continue;
-          let category = await prisma.category.findFirst({
-            where: { name: { equals: name.trim(), mode: "insensitive" } },
-          });
-          if (!category) {
-            try {
-              category = await prisma.category.create({
-                data: { name: name.trim() },
-              });
-            } catch (createError: unknown) {
-              if (
-                createError instanceof Prisma.PrismaClientKnownRequestError &&
-                createError.code === "P2002" &&
-                (createError.meta?.target as string[])?.includes("name")
-              ) {
-                category = await prisma.category.findFirst({
-                  where: { name: { equals: name.trim(), mode: "insensitive" } },
-                });
-                if (!category)
-                  return {
-                    success: false,
-                    message: `Failed to find category "${name.trim()}" after race condition.`,
-                  };
-              } else {
-                const errorMessage =
-                  createError instanceof Error
-                    ? createError.message
-                    : "Unknown error during category creation";
-                return {
-                  success: false,
-                  message: `Failed to create category "${name.trim()}". Error: ${errorMessage}`,
-                };
-              }
-            }
-          }
-          if (category && !categoryIdsToLink.includes(category.id)) {
-            categoryIdsToLink.push(category.id);
+          const normalizedName = name.trim().toLowerCase();
+          const categoryId = categoryNameToIdMap.get(normalizedName);
+          if (categoryId && !categoryIdsToLink.includes(categoryId)) {
+            categoryIdsToLink.push(categoryId);
+            foundValidCategory = true;
           }
         }
+
+        // If no valid categories were found and we have an uncategorized category, use it
+        if (!foundValidCategory && uncategorizedCategoryId) {
+          categoryIdsToLink.push(uncategorizedCategoryId);
+          console.log(
+            `No valid categories found for video "${videoData.title}", assigning to "Uncategorized".`,
+          );
+        }
+      } else if (uncategorizedCategoryId) {
+        // If no categories were provided at all, use Uncategorized
+        categoryIdsToLink.push(uncategorizedCategoryId);
+        console.log(
+          `No categories provided for video "${videoData.title}", assigning to "Uncategorized".`,
+        );
       }
+
       if (categoryIdsToLink.length > 0) {
         videoCreateData.categories = {
           create: categoryIdsToLink.map((catId) => ({
@@ -364,7 +412,7 @@ export async function importYouTubeVideo(
   }
 }
 
-// --- Server Actions for Client (YouTubeImportForm.tsx) ---
+// --- Server Actions for Client (ManualImportSection.tsx) ---
 
 // Wrapper for YouTube search service
 export async function searchYouTubeVideos(

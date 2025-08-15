@@ -8,6 +8,8 @@ import {
   getRecentlyPublishedVideos,
 } from "@/app/_actions/videoFeedActions";
 import CategoryGrid from "@/components/category/CategoryGrid";
+import ChannelGrid from "@/components/channel/ChannelGrid";
+import { getPopularChannels } from "@/app/(public)/channel/_actions/channelActions";
 
 interface HomePageProps {
   searchParams: Promise<{ page?: string }>;
@@ -29,21 +31,25 @@ export default async function Home({ searchParams }: HomePageProps) {
     redirect("/?page=1");
   }
 
-  const recentPopularVideos = await getRecentPopularVideos();
-  const recentlyPublishedVideos = await getRecentlyPublishedVideos();
+  const [recentPopularVideos, recentlyPublishedVideos, popularChannels] =
+    await Promise.all([
+      getRecentPopularVideos(),
+      getRecentlyPublishedVideos(),
+      getPopularChannels(8),
+    ]);
 
   return (
     <div className="min-h-screen flex flex-col bg-neutral-50 dark:bg-black text-neutral-900 dark:text-neutral-100">
       <Header />
       <HeroCarousel />
 
-      <section className="md:py-12 md:mt-[-100px] z-15">
+      <section className="md:pt-12 md:mt-[-100px] z-15">
         {/* Recently Popular Videos Carousel Section */}
         {recentPopularVideos && recentPopularVideos.length > 0 && (
           <div className="container mx-auto">
             <VideoCarousel
               videos={recentPopularVideos}
-              title="Popular Videos This Week"
+              title="Popular This Week"
               itemsPerPageMap={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }}
             />
           </div>
@@ -54,7 +60,7 @@ export default async function Home({ searchParams }: HomePageProps) {
           <div className="container mx-auto">
             <VideoCarousel
               videos={recentlyPublishedVideos}
-              title="Recently Published Videos"
+              title="Recently Published"
               itemsPerPageMap={{ base: 1, sm: 2, md: 3, lg: 4, xl: 4 }}
             />
           </div>
@@ -62,6 +68,13 @@ export default async function Home({ searchParams }: HomePageProps) {
       </section>
 
       <CategoryGrid />
+
+      {/* Popular Channels Section */}
+      {popularChannels && popularChannels.length > 0 && (
+        <section className="mt-10">
+          <ChannelGrid channels={popularChannels} title="Popular Channels" />
+        </section>
+      )}
 
       {/* <main className="flex-grow container mx-auto p-4 sm:p-6 md:p-8">
         <HomePageSearch />

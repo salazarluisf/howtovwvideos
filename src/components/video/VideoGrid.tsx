@@ -56,25 +56,40 @@ async function fetchPublishedVideos({
 
   // Add search query if provided
   if (searchQuery) {
-    whereClause.OR = [
-      { title: { contains: searchQuery, mode: "insensitive" } },
-      { description: { contains: searchQuery, mode: "insensitive" } },
-    ];
+    // Check if it's a channel search
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8); // Remove 'channel:' prefix
+      whereClause.channel = {
+        slug: channelSlug,
+      };
+    } else {
+      whereClause.OR = [
+        { title: { contains: searchQuery, mode: "insensitive" } },
+        { description: { contains: searchQuery, mode: "insensitive" } },
+      ];
+    }
   }
 
+  // Handle VW type filter
   if (vwTypeSlug) {
     whereClause.vwTypes = {
       some: {
         OR: [{ vwType: { slug: vwTypeSlug } }, { vwType: { slug: "all" } }],
       },
     };
-  } else if (categorySlug) {
+  }
+
+  // Handle category filter
+  if (categorySlug) {
     whereClause.categories = {
       some: {
         category: { slug: categorySlug },
       },
     };
-  } else if (tagSlug) {
+  }
+
+  // Handle tag filter
+  if (tagSlug) {
     whereClause.tags = {
       some: {
         tag: { slug: tagSlug },
@@ -154,25 +169,40 @@ export default async function VideoGrid({
 
   // Add search query if provided
   if (searchQuery) {
-    whereClause.OR = [
-      { title: { contains: searchQuery, mode: "insensitive" } },
-      { description: { contains: searchQuery, mode: "insensitive" } },
-    ];
+    // Check if it's a channel search
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8); // Remove 'channel:' prefix
+      whereClause.channel = {
+        slug: channelSlug,
+      };
+    } else {
+      whereClause.OR = [
+        { title: { contains: searchQuery, mode: "insensitive" } },
+        { description: { contains: searchQuery, mode: "insensitive" } },
+      ];
+    }
   }
 
+  // Handle VW type filter
   if (vwTypeSlug) {
     whereClause.vwTypes = {
       some: {
         OR: [{ vwType: { slug: vwTypeSlug } }, { vwType: { slug: "all" } }],
       },
     };
-  } else if (categorySlug) {
+  }
+
+  // Handle category filter
+  if (categorySlug) {
     whereClause.categories = {
       some: {
         category: { slug: categorySlug },
       },
     };
-  } else if (tagSlug) {
+  }
+
+  // Handle tag filter
+  if (tagSlug) {
     whereClause.tags = {
       some: {
         tag: { slug: tagSlug },
@@ -192,7 +222,14 @@ export default async function VideoGrid({
     // Determine the base path for redirection
     let basePath = "/";
     if (searchQuery) {
-      basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+      if (searchQuery.startsWith("channel:")) {
+        const channelSlug = searchQuery.slice(8);
+        basePath = `/channel/${channelSlug}`;
+      } else {
+        basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+      }
+    } else if (vwTypeSlug && categorySlug) {
+      basePath = `/${vwTypeSlug}/${categorySlug}`;
     } else if (vwTypeSlug) {
       basePath = `/type/${vwTypeSlug}`;
     } else if (categorySlug) {
@@ -246,7 +283,14 @@ export default async function VideoGrid({
   // Determine basePath for pagination
   let basePath = "/";
   if (searchQuery) {
-    basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+    if (searchQuery.startsWith("channel:")) {
+      const channelSlug = searchQuery.slice(8);
+      basePath = `/channel/${channelSlug}`;
+    } else {
+      basePath = `/search?q=${encodeURIComponent(searchQuery)}`;
+    }
+  } else if (vwTypeSlug && categorySlug) {
+    basePath = `/${vwTypeSlug}/${categorySlug}`;
   } else if (vwTypeSlug) {
     basePath = `/type/${vwTypeSlug}`;
   } else if (categorySlug) {
@@ -257,7 +301,7 @@ export default async function VideoGrid({
 
   return (
     <div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-4">
         {videos.map((video) => (
           <VideoCard key={video.id} video={video} />
         ))}

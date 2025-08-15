@@ -82,7 +82,7 @@ export default async function PublicVideoPage({ params }: Props) {
         </div>
 
         <aside className="md:col-span-1">
-          <div className="bg-gray-800/50 rounded-lg p-6 shadow-lg border border-gray-700/50">
+          <div className="bg-neutral-100 dark:bg-neutral-800 p-4 rounded-lg shadow-md">
             <h2 className="text-xl font-semibold mb-4 pb-2 border-b border-gray-700/50">
               Details
             </h2>
@@ -121,15 +121,6 @@ export default async function PublicVideoPage({ params }: Props) {
                 </div>
               )}
 
-              <div className="pt-2">
-                <div className="text-sm font-medium text-gray-300 mb-1">
-                  Status
-                </div>
-                <div className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-700/50 text-gray-200">
-                  {videoData.status}
-                </div>
-              </div>
-
               {videoData.categories && videoData.categories.length > 0 && (
                 <div>
                   <div className="text-sm font-medium text-gray-300 mb-2">
@@ -157,7 +148,7 @@ export default async function PublicVideoPage({ params }: Props) {
                     {videoData.vwTypes.map((item) => (
                       <span
                         key={item.vwType.id}
-                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-blue-900/30 text-blue-200 hover:bg-blue-900/50 transition-colors"
+                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-gray-700/30 text-gray-200 hover:bg-gray-700/50 transition-colors"
                       >
                         {item.vwType.name}
                       </span>
@@ -175,7 +166,7 @@ export default async function PublicVideoPage({ params }: Props) {
                     {videoData.tags.map((tagOnVideo) => (
                       <span
                         key={tagOnVideo.tag.id}
-                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-purple-900/30 text-purple-200 hover:bg-purple-900/50 transition-colors"
+                        className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-gray-700/30 text-gray-200 hover:bg-gray-700/50 transition-colors"
                       >
                         {tagOnVideo.tag.name}
                       </span>

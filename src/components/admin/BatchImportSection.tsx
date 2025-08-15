@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Loader2, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -76,65 +77,69 @@ export default function BatchImportSection() {
   };
 
   return (
-    <div className="mb-12 p-6 border rounded-lg shadow-sm bg-card">
-      <h2 className="text-xl font-semibold mb-4 text-card-foreground">
-        Batch Video Import
-      </h2>
-      <form onSubmit={handleBatchImport} className="space-y-4">
-        <div className="flex items-end gap-2">
-          <div className="flex-grow">
-            <Input
-              id="batchSearchQuery"
-              type="search"
-              placeholder="Search term"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full"
-              disabled={isProcessing}
-            />
+    <Card className="mb-8 gap-2">
+      <CardHeader>
+        <CardTitle>Batch Import</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={handleBatchImport} className="space-y-4">
+          <div className="flex items-end gap-2">
+            <div className="flex-grow">
+              <Input
+                id="batchSearchQuery"
+                type="search"
+                placeholder="Search term"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full"
+                disabled={isProcessing}
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={isProcessing || !searchQuery.trim()}
+              className="shrink-0"
+            >
+              {isProcessing ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <PlayIcon className="mr-2 h-4 w-4" />
+              )}
+              Run Import
+            </Button>
           </div>
-          <Button
-            type="submit"
-            disabled={isProcessing || !searchQuery.trim()}
-            className="shrink-0"
-          >
-            {isProcessing ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <PlayIcon className="mr-2 h-4 w-4" />
-            )}
-            Run Import
-          </Button>
-        </div>
-      </form>
+        </form>
 
-      {isProcessing && (
-        <div className="mt-6 text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-          <p className="mt-2 text-muted-foreground">
-            Batch import in progress... This may take a while.
-          </p>
-        </div>
-      )}
+        {isProcessing && (
+          <div className="mt-6 text-center">
+            <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+            <p className="mt-2 text-muted-foreground">
+              Batch import in progress... This may take a while.
+            </p>
+          </div>
+        )}
 
-      {batchResults.length > 0 && !isProcessing && (
-        <div className="mt-6">
-          <h3 className="text-lg font-semibold mb-2">Batch Import Results:</h3>
-          <ul className="space-y-2 max-h-96 overflow-y-auto p-3 bg-muted/50 rounded">
-            {batchResults.map((result, index) => (
-              <li
-                key={index}
-                className={`text-sm p-2 rounded ${result.success ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"}`}
-              >
-                <strong>Video ID: {result.videoId}</strong> - {result.message}
-                {result.error && (
-                  <span className="block text-xs">Error: {result.error}</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+        {batchResults.length > 0 && !isProcessing && (
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold mb-2">
+              Batch Import Results:
+            </h3>
+            <ul className="space-y-2 max-h-96 overflow-y-auto p-3 bg-muted/50 rounded">
+              {batchResults.map((result, index) => (
+                <li
+                  key={index}
+                  className={`text-sm p-2 rounded ${result.success ? "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300" : "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300"}`}
+                >
+                  <strong>Video ID: {result.videoId}</strong> - {result.message}
+                  {result.error && (
+                    <span className="block text-xs">Error: {result.error}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

@@ -29,7 +29,7 @@ export function VideoDescription({ description }: VideoDescriptionProps) {
         <div className="flex justify-end">
           <button
             onClick={() => setIsExpanded(!isExpanded)}
-            className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors"
+            className="text-blue-400 hover:text-blue-300 text-sm font-medium transition-colors cursor-pointer"
           >
             {isExpanded ? "Show less" : "Show more"}
           </button>
