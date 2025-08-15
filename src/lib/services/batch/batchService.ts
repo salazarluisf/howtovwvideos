@@ -115,6 +115,38 @@ export async function batchImportVideos(
           continue;
         }
 
+        // Heuristics before model call (cheap pre-filter)
+        const titleDesc =
+          `${video.title} ${video.description || ""}`.toLowerCase();
+        const positivePattern =
+          /\b(how to|tutorial|guide|install|replace|adjust|fix|repair|rebuild|troubleshooting|service|removal)\b/i;
+        const negativePattern =
+          /\b(history|vlog|cinematic|soundtrack|music|commercial|advertisement|for sale|compilation|documentary|news)\b/i;
+        const hasPositive = positivePattern.test(titleDesc);
+        const hasNegative = negativePattern.test(titleDesc);
+
+        if (hasNegative && !hasPositive) {
+          const videoCreateData: Prisma.VideoCreateInput = {
+            platform: VideoPlatform.YOUTUBE,
+            videoId: video.id,
+            title: video.title,
+            isHowToVWVideo: false,
+            sourceKeyword: searchQuery,
+            processedAt: new Date(),
+            status: VideoStatus.REJECTED,
+            processingError:
+              "Rejected by heuristics: negative keywords without positive instructional signals.",
+          };
+
+          const newVideo = await prisma.video.create({ data: videoCreateData });
+          results.push({
+            videoId: video.id,
+            success: true,
+            message: `Video "${newVideo.title}" processed by heuristics. Status: ${newVideo.status}.`,
+          });
+          continue;
+        }
+
         // Get transcript
         const transcriptResult = await getYouTubeTranscript(video.id);
         let transcriptText: string | null = null;
