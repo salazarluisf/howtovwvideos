@@ -157,9 +157,31 @@ export async function batchImportVideos(
           console.log(`Insufficient text for analysis for ${video.id}.`);
         }
 
-        const videoStatus = isHowToVWVideoFromAnalysis
-          ? VideoStatus.PUBLISHED
-          : VideoStatus.REJECTED;
+        // Determine status using confidence gating
+        const publishThresholdRaw =
+          process.env.BATCH_PUBLISH_CONFIDENCE_THRESHOLD;
+        const publishThreshold = publishThresholdRaw
+          ? Math.max(0, Math.min(1, Number(publishThresholdRaw)))
+          : 0.7; // default
+        const confidenceValue =
+          typeof openAIAnalysis?.confidence === "number"
+            ? openAIAnalysis.confidence
+            : undefined;
+
+        let videoStatus: VideoStatus;
+        if (isHowToVWVideoFromAnalysis) {
+          // If we think it's a how-to VW video, only auto-publish if confidence is high enough
+          if (
+            typeof confidenceValue === "number" &&
+            confidenceValue >= publishThreshold
+          ) {
+            videoStatus = VideoStatus.PUBLISHED;
+          } else {
+            videoStatus = VideoStatus.NEEDS_REVIEW;
+          }
+        } else {
+          videoStatus = VideoStatus.REJECTED;
+        }
 
         // Prepare data for video creation
         const videoCreateData: Prisma.VideoCreateInput = {

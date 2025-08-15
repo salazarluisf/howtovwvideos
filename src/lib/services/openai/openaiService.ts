@@ -5,6 +5,7 @@ export interface OpenAIAnalysisResponse {
   categories?: string[];
   vwTypes?: string[];
   tags?: string[];
+  confidence?: number;
 }
 
 const openai = new OpenAI({
@@ -36,41 +37,46 @@ export async function analyzeTranscriptWithOpenAI(
   const vwTypesString = availableVWTypeNames.join(", ");
   const categoriesString = existingCategoryNames.join(", ");
 
-  const prompt = `You are an expert in vintage air-cooled Volkswagen vehicles, including Beetles, Buses, Ghias, and related models. You are helping to classify YouTube videos that may be educational or instructional ("how-to") content specifically about working on these types of vehicles.
+  const systemPrompt =
+    'You classify vintage air-cooled Volkswagen how-to videos. Be concise and deterministic. Output strict JSON only. Use only allowed values. If content is not clearly instructional (how-to/tutorial/guide) AND not clearly about vintage air-cooled Volkswagens, return { "isHowToVWVideo": false }.';
 
-Your job is to analyze the provided video title and transcript, then decide if the video is a how-to video about vintage air-cooled Volkswagens. If so, classify the vehicle types, relevant topic categories, and provide up to 5 specific tags.
-
-Use the following decision logic:
-
-1. The video **must** be instructional or demonstrative in nature (not purely opinion, entertainment, or historical overview). The title might provide clues. Pay attention to keywords in the title and transcript like "How to", "tutorial", and "guide", the video most likely is a how-to video if it contains these keywords.
-2. The video **must clearly relate to** vintage air-cooled Volkswagen vehicles. If the car brand is not clearly stated or clearly implied from title or transcript, assume it is not VW.
-3. If the video qualifies, classify it accordingly using the format below.
-4. If the video does not qualify, return the rejection format exactly.
-
-Allowed "vwTypes": [${vwTypesString}]
+  const userPrompt = `Allowed "vwTypes": [${vwTypesString}]
 Allowed "categories": [${categoriesString}]
-Tags: Max 5. Short (1-3 words), specific, not generic labels.
 
-Respond in **exact JSON format**.
-
-If the video **does not** qualify:
+Return one of:
 { "isHowToVWVideo": false }
-
-If the video does qualify:
+or
 {
   "isHowToVWVideo": true,
-  "vwTypes": ["<SUGGESTED_VW_TYPE_1>", "<SUGGESTED_VW_TYPE_2>"],
-  "categories": ["<CATEGORY_1>", "<CATEGORY_2>"],
-  "tags": ["<TAG_1>", "<TAG_2>", "<TAG_3>", "<TAG_4>", "<TAG_5>"]
+  "vwTypes": ["<ALLOWED_NAME>"],
+  "categories": ["<ALLOWED_NAME>"],
+  "tags": ["<TAG_1>", "<TAG_2>", "<TAG_3>"],
+  "confidence": 0.0
 }
 
-Video Title: "${videoTitle}"
-Video Transcript: "${transcript}"`;
+Rules:
+- The video must be instructional (how-to/tutorial/guide/repair/install/adjust/fix). Opinion/history/overview alone does not qualify.
+- The video must clearly concern vintage air-cooled Volkswagens (e.g., Beetle/Type 1, Bus/Type 2, Ghia, Thing, Type 3). If not clearly VW, return { "isHowToVWVideo": false }.
+- Only use allowed names for vwTypes and categories (case-insensitive match to the lists).
+- Prefer 1-2 vwTypes and 1-3 categories.
+- Tags: up to 5, short (1-3 words), specific, no duplicates.
+
+Examples (for guidance, do not copy):
+- Qualifies: "How to adjust valves on a 1972 VW Beetle" → instructional + VW.
+- Not how-to: "History of the Volkswagen Beetle" → return { "isHowToVWVideo": false }.
+- Not VW: "How to change oil on a Honda Civic" → return { "isHowToVWVideo": false }.
+
+Title: "${videoTitle}"
+Text: "${transcript}"`;
 
   try {
     const completion = await openai.chat.completions.create({
-      model: "gpt-3.5-turbo",
-      messages: [{ role: "user", content: prompt }],
+      model: "gpt-4o-mini",
+      temperature: 0,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
       response_format: { type: "json_object" },
     });
 
