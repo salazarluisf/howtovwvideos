@@ -22,6 +22,7 @@ model Video {
   categories      CategoriesOnVideos[]
   vwTypes         VWTypesOnVideos[]
   tags            TagsOnVideos[]
+  analysisLogs    AnalysisLog[]
   slug            String?              @unique
   processingError String?
   sourceKeyword   String?
@@ -112,6 +113,30 @@ model SearchLog {
 
   @@index([createdAt])
   @@index([term])
+}
+
+model AnalysisLog {
+  id               Int          @id @default(autoincrement())
+  youtubeVideoId   String
+  model            String
+  isHowToVWVideo   Boolean?
+  categories       Json?
+  vwTypes          Json?
+  tags             Json?
+  confidence       Float?
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  decisionStatus   VideoStatus?
+  source           String?
+  error            String?
+  createdAt        DateTime     @default(now())
+
+  videoId Int?
+  video   Video? @relation(fields: [videoId], references: [id], onDelete: SetNull)
+
+  @@index([youtubeVideoId])
+  @@index([createdAt])
 }
 
 model Channel {

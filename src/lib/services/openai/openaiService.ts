@@ -21,6 +21,12 @@ export async function analyzeTranscriptWithOpenAI(
   success: boolean;
   data?: OpenAIAnalysisResponse;
   error?: string;
+  usage?: {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+  };
+  model?: string;
 }> {
   if (!process.env.OPENAI_API_KEY) {
     console.error("OpenAI API key is not configured.");
@@ -95,7 +101,29 @@ Text: "${transcript}"`;
               "Invalid JSON response structure from OpenAI (missing isHowToVWVideo).",
           };
         }
-        return { success: true, data: jsonData };
+        type UsageShape =
+          | {
+              prompt_tokens?: number;
+              completion_tokens?: number;
+              total_tokens?: number;
+            }
+          | undefined;
+        const usageRaw: UsageShape = (
+          completion as unknown as { usage?: UsageShape }
+        ).usage;
+        const modelRaw: string | undefined = (
+          completion as unknown as { model?: string }
+        ).model;
+        return {
+          success: true,
+          data: jsonData,
+          usage: {
+            promptTokens: usageRaw?.prompt_tokens,
+            completionTokens: usageRaw?.completion_tokens,
+            totalTokens: usageRaw?.total_tokens,
+          },
+          model: modelRaw,
+        };
       } catch (parseError) {
         console.error(
           "Failed to parse OpenAI JSON response:",

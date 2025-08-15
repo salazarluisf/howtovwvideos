@@ -139,6 +139,23 @@ export async function batchImportVideos(
           };
 
           const newVideo = await prisma.video.create({ data: videoCreateData });
+          // Log heuristic rejection
+          try {
+            await prisma.analysisLog.create({
+              data: {
+                youtubeVideoId: video.id,
+                model: "heuristic",
+                isHowToVWVideo: false,
+                decisionStatus: newVideo.status,
+                source: "batch-import-heuristics",
+                error:
+                  "Rejected by heuristics: negative keywords without positive instructional signals.",
+                videoId: newVideo.id,
+              },
+            });
+          } catch (logErr) {
+            console.error("Failed to write heuristic analysis log:", logErr);
+          }
           results.push({
             videoId: video.id,
             success: true,
@@ -174,6 +191,33 @@ export async function batchImportVideos(
           if (analysisResult.success && analysisResult.data) {
             openAIAnalysis = analysisResult.data;
             isHowToVWVideoFromAnalysis = analysisResult.data.isHowToVWVideo;
+            // Write analysis log (no video yet, so leave videoId null for now)
+            try {
+              await prisma.analysisLog.create({
+                data: {
+                  youtubeVideoId: video.id,
+                  model: analysisResult.model || "gpt-4o-mini",
+                  isHowToVWVideo: openAIAnalysis.isHowToVWVideo,
+                  categories: openAIAnalysis.categories
+                    ? (openAIAnalysis.categories as unknown as Prisma.JsonArray)
+                    : undefined,
+                  vwTypes: openAIAnalysis.vwTypes
+                    ? (openAIAnalysis.vwTypes as unknown as Prisma.JsonArray)
+                    : undefined,
+                  tags: openAIAnalysis.tags
+                    ? (openAIAnalysis.tags as unknown as Prisma.JsonArray)
+                    : undefined,
+                  confidence: openAIAnalysis.confidence,
+                  promptTokens: analysisResult.usage?.promptTokens,
+                  completionTokens: analysisResult.usage?.completionTokens,
+                  totalTokens: analysisResult.usage?.totalTokens,
+                  decisionStatus: undefined,
+                  source: "batch-import-openai",
+                },
+              });
+            } catch (logErr) {
+              console.error("Failed to write analysis log:", logErr);
+            }
           } else {
             analysisError =
               analysisResult.error ||
@@ -450,6 +494,19 @@ export async function batchImportVideos(
         }
 
         const newVideo = await prisma.video.create({ data: videoCreateData });
+
+        // Update last analysis log to include final decision status and link to video
+        try {
+          await prisma.analysisLog.updateMany({
+            where: { youtubeVideoId: video.id, videoId: null },
+            data: { decisionStatus: newVideo.status, videoId: newVideo.id },
+          });
+        } catch (logUpdateErr) {
+          console.error(
+            "Failed to update analysis log with final decision:",
+            logUpdateErr,
+          );
+        }
 
         const categoriesLinkedCount = Array.isArray(
           videoCreateData.categories?.create,
