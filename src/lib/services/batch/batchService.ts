@@ -117,16 +117,24 @@ export async function batchImportVideos(
 
         // Get transcript
         const transcriptResult = await getYouTubeTranscript(video.id);
-        let transcriptText = null;
+        let transcriptText: string | null = null;
         let openAIAnalysis: OpenAIAnalysisResponse | null = null;
         let isHowToVWVideoFromAnalysis = false;
         let analysisError: string | null = null;
 
         if (transcriptResult.success && transcriptResult.transcript) {
           transcriptText = transcriptResult.transcript;
+        }
 
+        // Fallback to title + description if no transcript available
+        const textForAnalysis =
+          transcriptText && transcriptText.trim().length > 0
+            ? transcriptText
+            : [video.title, video.description].filter(Boolean).join("\n\n");
+
+        if (textForAnalysis && textForAnalysis.trim().length > 0) {
           const analysisResult = await analyzeTranscriptWithOpenAI(
-            transcriptText,
+            textForAnalysis,
             existingCategoryNames,
             availableVWTypeNames, // Pass fetched names
             video.title,
@@ -145,10 +153,8 @@ export async function batchImportVideos(
         } else {
           analysisError =
             transcriptResult.error ||
-            "Could not fetch transcript for analysis.";
-          console.log(
-            `No transcript for ${video.id}, cannot perform OpenAI analysis.`,
-          );
+            "No transcript, title, or description available for analysis.";
+          console.log(`Insufficient text for analysis for ${video.id}.`);
         }
 
         const videoStatus = isHowToVWVideoFromAnalysis
