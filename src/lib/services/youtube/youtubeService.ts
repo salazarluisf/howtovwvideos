@@ -638,3 +638,156 @@ export async function getVideoPublicationStatuses(videoIds: string[]): Promise<{
     };
   }
 }
+
+export async function searchChannelVideos(
+  channelId: string,
+  maxResults: number = 50,
+  options?: { publishedAfter?: string },
+): Promise<YouTubeSearchResponse> {
+  if (!YOUTUBE_API_KEY) {
+    console.error("YouTube API key is not configured.");
+    return { success: false, error: "YouTube API key not configured." };
+  }
+  if (!channelId.trim()) {
+    return { success: false, error: "Channel ID cannot be empty." };
+  }
+
+  const collectedIds: string[] = [];
+  let pageToken: string | undefined = undefined;
+
+  try {
+    while (collectedIds.length < maxResults) {
+      const perPage = Math.min(
+        50,
+        Math.max(1, maxResults - collectedIds.length),
+      );
+      const paramsObj: Record<string, string> = {
+        key: YOUTUBE_API_KEY || "",
+        channelId,
+        part: "snippet",
+        type: "video",
+        order: "date",
+        maxResults: perPage.toString(),
+      };
+      if (options?.publishedAfter)
+        paramsObj.publishedAfter = options.publishedAfter;
+      if (pageToken) paramsObj.pageToken = pageToken;
+      const params = new URLSearchParams(paramsObj);
+
+      const searchUrl = `${YOUTUBE_API_BASE_URL}/search?${params.toString()}`;
+      const response = await fetch(searchUrl);
+      const data = await response.json();
+
+      if (!response.ok) {
+        const errorMessage =
+          data.error?.message || "Unknown API error during search.";
+        const isQuotaError = data.error?.errors?.some(
+          (e: YouTubeApiError) => e.reason === "quotaExceeded",
+        );
+        return {
+          success: false,
+          error: errorMessage,
+          quotaExceeded: isQuotaError,
+        };
+      }
+
+      const items: YouTubeSearchApiResultItem[] = Array.isArray(data.items)
+        ? data.items
+        : [];
+      for (const item of items) {
+        const vid = item?.id?.videoId;
+        if (vid && !collectedIds.includes(vid)) {
+          collectedIds.push(vid);
+          if (collectedIds.length >= maxResults) break;
+        }
+      }
+
+      pageToken = data.nextPageToken;
+      if (!pageToken) break;
+    }
+
+    if (collectedIds.length === 0) {
+      return { success: true, data: [] };
+    }
+
+    // Fetch details in chunks
+    const idsToFetch = collectedIds.slice(0, maxResults);
+    const chunks: string[][] = [];
+    for (let i = 0; i < idsToFetch.length; i += 50) {
+      chunks.push(idsToFetch.slice(i, i + 50));
+    }
+
+    const aggregatedVideos: YouTubeVideoItem[] = [];
+    for (const chunk of chunks) {
+      const detailsParams = new URLSearchParams({
+        key: YOUTUBE_API_KEY,
+        id: chunk.join(","),
+        part: "snippet,statistics",
+      });
+      const detailsUrl = `${YOUTUBE_API_BASE_URL}/videos?${detailsParams.toString()}`;
+      const detailsRes = await fetch(detailsUrl);
+      const detailsData = await detailsRes.json();
+
+      if (!detailsRes.ok) {
+        const errorMessage =
+          detailsData?.error?.message ||
+          "Unknown API error during videos detail fetch.";
+        const isQuotaError = detailsData?.error?.errors?.some(
+          (e: YouTubeApiError) => e.reason === "quotaExceeded",
+        );
+        console.warn(
+          "Failed to fetch video details for chunk:",
+          chunk,
+          detailsData?.error || detailsData,
+        );
+        if (isQuotaError) {
+          return { success: false, error: errorMessage, quotaExceeded: true };
+        }
+        continue;
+      }
+
+      const videoItems: YouTubeVideoApiItem[] = Array.isArray(detailsData.items)
+        ? detailsData.items
+        : [];
+      for (const v of videoItems) {
+        const sn = v.snippet;
+        if (!sn) continue;
+        const st = v.statistics;
+        const selectedThumb =
+          sn.thumbnails?.standard?.url ||
+          sn.thumbnails?.high?.url ||
+          sn.thumbnails?.medium?.url ||
+          sn.thumbnails?.default?.url ||
+          "";
+
+        const viewCount = st ? parseInt(st.viewCount) || 0 : 0;
+        const likeCount = st ? parseInt(st.likeCount) || 0 : 0;
+        const popularityScoreValue = calculatePopularityScore(
+          viewCount,
+          likeCount,
+          sn.publishedAt,
+        );
+
+        aggregatedVideos.push({
+          id: v.id,
+          title: decodeHtmlEntities(sn.title),
+          description: decodeHtmlEntities(sn.description),
+          thumbnailUrl: selectedThumb,
+          publishedAt: sn.publishedAt,
+          viewCount,
+          likeCount,
+          popularityScore:
+            popularityScoreValue === null ? undefined : popularityScoreValue,
+        });
+      }
+    }
+
+    return { success: true, data: aggregatedVideos };
+  } catch (error) {
+    console.error("Failed to fetch from YouTube API (Channel Search):", error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Unexpected error.",
+    };
+  }
+}

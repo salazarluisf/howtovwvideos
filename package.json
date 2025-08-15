@@ -7,7 +7,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "crawl:channels": "tsx scripts/nightlyChannelCrawl.ts",
+    "expand:queries": "tsx scripts/weeklyQueryExpansion.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
