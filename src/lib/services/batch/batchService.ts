@@ -8,6 +8,7 @@ import {
 import { analyzeTranscriptWithOpenAI } from "../openai/openaiService";
 import { OpenAIAnalysisResponse } from "../openai/openaiService";
 import slugify from "slugify";
+import { VW_TYPE_SYNONYMS, normalizeToAllowed } from "@/lib/video-utils";
 
 export interface BatchImportResult {
   videoId: string;
@@ -80,7 +81,6 @@ export async function batchImportVideos(
       select: { name: true, slug: true },
     });
     const availableVWTypeNames = allDbVwTypes.map((vt) => vt.name); // For analyzeTranscriptWithOpenAI
-    const validVwTypeSlugs = new Set(allDbVwTypes.map((vt) => vt.slug));
     const vwTypeNameToSlugMap = new Map(
       allDbVwTypes.map((vt) => [vt.name.toLowerCase(), vt.slug]),
     );
@@ -304,10 +304,13 @@ export async function batchImportVideos(
               categoriesSource = "batch-import-openai";
               let foundValidCategory = false;
 
-              for (const name of openAIAnalysis.categories) {
-                if (!name.trim()) continue;
-                const normalizedName = name.trim().toLowerCase();
-                const categoryId = categoryNameToIdMap.get(normalizedName);
+              // Normalize categories to allowed names from DB first
+              const normalizedCategoryNames = normalizeToAllowed(
+                openAIAnalysis.categories,
+                existingCategoryNames,
+              );
+              for (const name of normalizedCategoryNames) {
+                const categoryId = categoryNameToIdMap.get(name.toLowerCase());
                 if (categoryId && !categoryIdsToLink.includes(categoryId)) {
                   categoryIdsToLink.push(categoryId);
                   foundValidCategory = true;
@@ -346,16 +349,16 @@ export async function batchImportVideos(
 
             if (openAIAnalysis?.vwTypes && openAIAnalysis.vwTypes.length > 0) {
               vwTypesSource = "batch-import-openai";
-              for (const nameOrSlug of openAIAnalysis.vwTypes) {
-                if (!nameOrSlug.trim()) continue;
-                // OpenAI might return name or slug, try to match slug first, then name
-                let slugToUse: string | undefined = undefined;
-                if (validVwTypeSlugs.has(nameOrSlug.toLowerCase())) {
-                  slugToUse = nameOrSlug.toLowerCase();
-                } else {
-                  slugToUse = vwTypeNameToSlugMap.get(nameOrSlug.toLowerCase());
-                }
-
+              // Normalize to allowed VW type names using synonyms, then map to slugs
+              const normalizedVwTypeNames = normalizeToAllowed(
+                openAIAnalysis.vwTypes,
+                availableVWTypeNames,
+                VW_TYPE_SYNONYMS,
+              );
+              for (const vwTypeName of normalizedVwTypeNames) {
+                const slugToUse = vwTypeNameToSlugMap.get(
+                  vwTypeName.toLowerCase(),
+                );
                 if (slugToUse && !vwTypeSlugsToLink.includes(slugToUse)) {
                   vwTypeSlugsToLink.push(slugToUse);
                 }
